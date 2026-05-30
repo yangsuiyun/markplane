@@ -46,6 +46,12 @@ pub struct TaskUpdate {
     pub add_tags: Vec<String>,
     pub remove_tags: Vec<String>,
     pub body: Option<String>,
+    // Personal Work OS fields
+    pub horizon: Patch<String>,
+    pub mode: Patch<String>,
+    pub due_at: Patch<NaiveDate>,
+    pub next_action: Patch<String>,
+    pub playbook_id: Patch<String>,
 }
 
 /// Fields that can be updated on an Epic.
@@ -109,6 +115,12 @@ pub struct UpdateFields {
     pub started: Patch<NaiveDate>,
     pub target: Patch<NaiveDate>,
     pub note_type: Option<String>,
+    // Personal Work OS fields
+    pub horizon: Patch<String>,
+    pub mode: Patch<String>,
+    pub due_at: Patch<NaiveDate>,
+    pub next_action: Patch<String>,
+    pub playbook_id: Patch<String>,
 }
 
 /// Apply tag changes: retain non-removed tags, then push non-duplicate adds.
@@ -419,6 +431,13 @@ impl Project {
             related: vec![],
             assignee: None,
             position: Some(position),
+            // Personal Work OS fields (optional, defaults to None)
+            horizon: None,
+            mode: None,
+            due_at: None,
+            next_action: None,
+            playbook_id: None,
+            latest_run_id: None,
             created: today,
             updated: today,
         };
@@ -678,6 +697,31 @@ impl Project {
             Patch::Unchanged => {}
         }
         apply_tag_changes(&mut fm.tags, &u.add_tags, &u.remove_tags);
+        match &u.horizon {
+            Patch::Set(v) => fm.horizon = Some(v.parse()?),
+            Patch::Clear => fm.horizon = None,
+            Patch::Unchanged => {}
+        }
+        match &u.mode {
+            Patch::Set(v) => fm.mode = Some(v.parse()?),
+            Patch::Clear => fm.mode = None,
+            Patch::Unchanged => {}
+        }
+        match &u.due_at {
+            Patch::Set(v) => fm.due_at = Some(*v),
+            Patch::Clear => fm.due_at = None,
+            Patch::Unchanged => {}
+        }
+        match &u.next_action {
+            Patch::Set(v) => fm.next_action = Some(v.clone()),
+            Patch::Clear => fm.next_action = None,
+            Patch::Unchanged => {}
+        }
+        match &u.playbook_id {
+            Patch::Set(v) => fm.playbook_id = Some(v.clone()),
+            Patch::Clear => fm.playbook_id = None,
+            Patch::Unchanged => {}
+        }
         if let Some(ref new_body) = u.body {
             doc.body = new_body.clone();
         }
@@ -802,6 +846,11 @@ impl Project {
                         add_tags: fields.add_tags,
                         remove_tags: fields.remove_tags,
                         body: None,
+                        horizon: fields.horizon,
+                        mode: fields.mode,
+                        due_at: fields.due_at,
+                        next_action: fields.next_action,
+                        playbook_id: fields.playbook_id,
                     },
                 )
             }

@@ -7,6 +7,7 @@ mod dashboard;
 mod done;
 mod edit;
 mod epic;
+mod focus;
 mod formatting;
 mod graph;
 mod init;
@@ -66,6 +67,18 @@ pub enum Commands {
         /// Template name override (e.g. "bug", "default")
         #[arg(long)]
         template: Option<String>,
+        /// Time horizon: minutes, hours, days, weeks
+        #[arg(long)]
+        horizon: Option<String>,
+        /// Work mode: human-only, ai-assisted, ai-runnable, automated
+        #[arg(long)]
+        mode: Option<String>,
+        /// Due date (YYYY-MM-DD)
+        #[arg(long)]
+        due: Option<String>,
+        /// Next action description (single line)
+        #[arg(long)]
+        next_action: Option<String>,
     },
 
     /// Show details of an item
@@ -239,6 +252,30 @@ pub enum Commands {
         /// New note type (notes only, configurable in config.yaml)
         #[arg(long)]
         note_type: Option<String>,
+        /// Time horizon: minutes, hours, days, weeks (tasks only)
+        #[arg(long)]
+        horizon: Option<String>,
+        /// Clear horizon
+        #[arg(long)]
+        clear_horizon: bool,
+        /// Work mode: human-only, ai-assisted, ai-runnable, automated (tasks only)
+        #[arg(long)]
+        mode: Option<String>,
+        /// Clear mode
+        #[arg(long)]
+        clear_mode: bool,
+        /// Due date: YYYY-MM-DD (tasks only)
+        #[arg(long)]
+        due: Option<String>,
+        /// Clear due date
+        #[arg(long)]
+        clear_due: bool,
+        /// Next action description (tasks only)
+        #[arg(long)]
+        next_action: Option<String>,
+        /// Clear next action
+        #[arg(long)]
+        clear_next_action: bool,
     },
 
     /// Link two items with a relationship
@@ -315,6 +352,9 @@ pub enum Commands {
     /// Show project dashboard overview
     Dashboard,
 
+    /// Show today's focus: due today, due this week, waiting AI, blocked
+    Focus,
+
     /// Start the web UI server
     Serve {
         /// Port to listen on
@@ -361,7 +401,11 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
             epic,
             tags,
             template,
-        } => add::run(title, r#type, priority, effort, epic, tags, template),
+            horizon,
+            mode,
+            due,
+            next_action,
+        } => add::run(title, r#type, priority, effort, epic, tags, template, horizon, mode, due, next_action),
         Commands::Show { id } => show::run(id),
         Commands::Edit { id } => edit::run(id),
         Commands::Ls {
@@ -415,6 +459,14 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
             target,
             clear_target,
             note_type,
+            horizon,
+            clear_horizon,
+            mode,
+            clear_mode,
+            due,
+            clear_due,
+            next_action,
+            clear_next_action,
         } => update::run(
             id,
             title,
@@ -433,6 +485,14 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
             target,
             clear_target,
             note_type,
+            horizon,
+            clear_horizon,
+            mode,
+            clear_mode,
+            due,
+            clear_due,
+            next_action,
+            clear_next_action,
         ),
         Commands::Link {
             from,
@@ -453,6 +513,7 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
         Commands::Graph { id, depth } => graph::run(id, depth),
         Commands::ClaudeMd => claude_md::run(),
         Commands::Dashboard => dashboard::run(),
+        Commands::Focus => focus::run(),
         Commands::Serve { port, open, dev } => {
             let rt = tokio::runtime::Runtime::new()?;
             rt.block_on(serve::run(port, open, dev))

@@ -1637,6 +1637,11 @@ async fn update_task(
                     add_tags,
                     remove_tags,
                     body: body.body,
+                    horizon: Patch::Unchanged,
+                    mode: Patch::Unchanged,
+                    due_at: Patch::Unchanged,
+                    next_action: Patch::Unchanged,
+                    playbook_id: Patch::Unchanged,
                 },
             )
             .map_err(map_core_error)?;

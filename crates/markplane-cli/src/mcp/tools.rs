@@ -821,6 +821,11 @@ fn handle_update(project: &Project, args: &Value) -> Result<String, String> {
             .get("note_type")
             .and_then(|v| v.as_str())
             .map(|s| s.to_string()),
+        horizon: Patch::Unchanged,
+        mode: Patch::Unchanged,
+        due_at: Patch::Unchanged,
+        next_action: Patch::Unchanged,
+        playbook_id: Patch::Unchanged,
     };
 
     project.update_item(id, fields).map_err(|e| e.to_string())?;

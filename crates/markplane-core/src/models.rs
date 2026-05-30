@@ -446,6 +446,76 @@ impl FromStr for Effort {
     }
 }
 
+/// Task horizon: time scale for completion
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Horizon {
+    Minutes,
+    Hours,
+    Days,
+    Weeks,
+}
+
+impl fmt::Display for Horizon {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Horizon::Minutes => write!(f, "minutes"),
+            Horizon::Hours => write!(f, "hours"),
+            Horizon::Days => write!(f, "days"),
+            Horizon::Weeks => write!(f, "weeks"),
+        }
+    }
+}
+
+impl FromStr for Horizon {
+    type Err = MarkplaneError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "minutes" | "minute" | "min" => Ok(Horizon::Minutes),
+            "hours" | "hour" | "h" => Ok(Horizon::Hours),
+            "days" | "day" | "d" => Ok(Horizon::Days),
+            "weeks" | "week" | "w" => Ok(Horizon::Weeks),
+            _ => Err(MarkplaneError::Config(format!("Unknown horizon: {}", s))),
+        }
+    }
+}
+
+/// Work mode: human/AI collaboration style
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WorkMode {
+    HumanOnly,
+    AiAssisted,
+    AiRunnable,
+    Automated,
+}
+
+impl fmt::Display for WorkMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            WorkMode::HumanOnly => write!(f, "human-only"),
+            WorkMode::AiAssisted => write!(f, "ai-assisted"),
+            WorkMode::AiRunnable => write!(f, "ai-runnable"),
+            WorkMode::Automated => write!(f, "automated"),
+        }
+    }
+}
+
+impl FromStr for WorkMode {
+    type Err = MarkplaneError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "human-only" | "human" | "h" => Ok(WorkMode::HumanOnly),
+            "ai-assisted" | "ai-assist" => Ok(WorkMode::AiAssisted),
+            "ai-runnable" | "ai" => Ok(WorkMode::AiRunnable),
+            "automated" | "auto" | "a" => Ok(WorkMode::Automated),
+            _ => Err(MarkplaneError::Config(format!("Unknown work mode: {}", s))),
+        }
+    }
+}
+
 // ── Entity Structs ─────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -473,6 +543,24 @@ pub struct Task {
     pub tags: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<String>,
+    /// Time horizon for completion (minutes/hours/days/weeks)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub horizon: Option<Horizon>,
+    /// Human/AI collaboration mode
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<WorkMode>,
+    /// Deadline for the task
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_at: Option<NaiveDate>,
+    /// Single-line next action description
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_action: Option<String>,
+    /// Associated playbook ID for repeatable tasks
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playbook_id: Option<String>,
+    /// Latest run ID for tracking execution history
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest_run_id: Option<String>,
     pub created: NaiveDate,
     pub updated: NaiveDate,
 }

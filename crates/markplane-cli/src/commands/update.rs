@@ -22,13 +22,20 @@ pub fn run(
     target: Option<String>,
     clear_target: bool,
     note_type: Option<String>,
+    horizon: Option<String>,
+    clear_horizon: bool,
+    mode: Option<String>,
+    clear_mode: bool,
+    due: Option<String>,
+    clear_due: bool,
+    next_action: Option<String>,
+    clear_next_action: bool,
 ) -> anyhow::Result<()> {
     let project = Project::from_current_dir()?;
 
     let assignee_patch = if clear_assignee {
         Patch::Clear
     } else if let Some(val) = assignee {
-        // Strip leading @ if present
         let val = val.strip_prefix('@').unwrap_or(&val).to_string();
         Patch::Set(val)
     } else {
@@ -63,6 +70,40 @@ pub fn run(
         Patch::Unchanged
     };
 
+    let horizon_patch = if clear_horizon {
+        Patch::Clear
+    } else if let Some(val) = horizon {
+        Patch::Set(val)
+    } else {
+        Patch::Unchanged
+    };
+
+    let mode_patch = if clear_mode {
+        Patch::Clear
+    } else if let Some(val) = mode {
+        Patch::Set(val)
+    } else {
+        Patch::Unchanged
+    };
+
+    let due_patch = if clear_due {
+        Patch::Clear
+    } else if let Some(ref val) = due {
+        Patch::Set(val.parse::<NaiveDate>().map_err(|e| {
+            anyhow::anyhow!("Invalid date for --due: {} (expected YYYY-MM-DD)", e)
+        })?)
+    } else {
+        Patch::Unchanged
+    };
+
+    let next_action_patch = if clear_next_action {
+        Patch::Clear
+    } else if let Some(val) = next_action {
+        Patch::Set(val)
+    } else {
+        Patch::Unchanged
+    };
+
     let fields = UpdateFields {
         title,
         status,
@@ -78,6 +119,11 @@ pub fn run(
         started: started_patch,
         target: target_patch,
         note_type,
+        horizon: horizon_patch,
+        mode: mode_patch,
+        due_at: due_patch,
+        next_action: next_action_patch,
+        playbook_id: Patch::Unchanged,
     };
 
     project.update_item(&id, fields)?;
