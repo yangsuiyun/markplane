@@ -3,7 +3,7 @@ use std::fs;
 use crate::error::Result;
 use crate::frontmatter::parse_frontmatter;
 use crate::models::*;
-use crate::project::Project;
+use crate::project::{Patch, Project, TaskUpdate};
 
 /// Controls which directories are scanned for items.
 #[derive(Debug, Clone, Copy, Default)]
@@ -235,6 +235,202 @@ fn priority_rank(priority: &Priority) -> u8 {
         Priority::Medium => 2,
         Priority::Low => 3,
         Priority::Someday => 4,
+    }
+}
+
+impl Project {
+    /// List all runs, sorted by started_at (newest first).
+    pub fn list_runs(&self) -> Result<Vec<MarkplaneDocument<Run>>> {
+        let dir = self.item_dir(&IdPrefix::Run);
+        let mut results: Vec<MarkplaneDocument<Run>> = scan_directory(&dir, ScanScope::Active)?;
+        // Sort by started_at (newest first)
+        results.sort_by_key(|d| std::cmp::Reverse(d.frontmatter.started_at));
+        Ok(results)
+    }
+
+    /// List all playbooks, sorted by title.
+    pub fn list_playbooks(&self) -> Result<Vec<MarkplaneDocument<Playbook>>> {
+        let dir = self.item_dir(&IdPrefix::Playbook);
+        let mut results: Vec<MarkplaneDocument<Playbook>> =
+            scan_directory(&dir, ScanScope::Active)?;
+        // Sort by title
+        results.sort_by(|a, b| a.frontmatter.title.cmp(&b.frontmatter.title));
+        Ok(results)
+    }
+
+    /// Get a specific run by ID.
+    pub fn get_run(&self, id: &str) -> Result<MarkplaneDocument<Run>> {
+        let path = self.item_path(id)?;
+        let content = fs::read_to_string(&path)?;
+        let doc: MarkplaneDocument<Run> = parse_frontmatter(&content)?;
+        Ok(doc)
+    }
+
+    /// Get a specific playbook by ID.
+    pub fn get_playbook(&self, id: &str) -> Result<MarkplaneDocument<Playbook>> {
+        let path = self.item_path(id)?;
+        let content = fs::read_to_string(&path)?;
+        let doc: MarkplaneDocument<Playbook> = parse_frontmatter(&content)?;
+        Ok(doc)
+    }
+
+    /// Create a new run.
+    pub fn create_run(
+        &self,
+        task_id: &str,
+        executor: RunExecutor,
+        node: Option<String>,
+        playbook_id: Option<String>,
+    ) -> Result<Run> {
+        let id = self.next_id(&IdPrefix::Run)?;
+        let now = chrono::Local::now();
+        let today = now.date_naive();
+
+        let run = Run {
+            id: id.clone(),
+            task_id: task_id.to_string(),
+            status: RunStatus::Pending,
+            executor,
+            node,
+            started_at: now,
+            finished_at: None,
+            logs: String::new(),
+            artifacts: Vec::new(),
+            exit_code: None,
+            playbook_id,
+            created: today,
+        };
+
+        let doc = MarkplaneDocument {
+            frontmatter: &run,
+            body: String::new(),
+        };
+        let content = crate::frontmatter::write_frontmatter(&doc)?;
+
+        let runs_dir = self.item_dir(&IdPrefix::Run).join("items");
+        fs::create_dir_all(&runs_dir)?;
+        let path = runs_dir.join(format!("{}.md", id));
+        fs::write(&path, content)?;
+
+        // Update task's latest_run_id
+        let task_update = TaskUpdate {
+            latest_run_id: Patch::Set(id),
+            ..Default::default()
+        };
+        self.update_task(task_id, &task_update)?;
+
+        Ok(run)
+    }
+
+    /// Update a run's status and fields.
+    pub fn update_run(
+        &self,
+        id: &str,
+        status: Option<RunStatus>,
+        logs: Option<String>,
+        exit_code: Option<i32>,
+    ) -> Result<()> {
+        let _lock = self.lock_item(id)?;
+        let mut doc: MarkplaneDocument<Run> = self.get_run(id)?;
+        let fm = &mut doc.frontmatter;
+
+        if let Some(s) = status {
+            let is_terminal = matches!(s, RunStatus::Success | RunStatus::Failed | RunStatus::Cancelled);
+            fm.status = s;
+            if is_terminal {
+                fm.finished_at = Some(chrono::Local::now());
+            }
+        }
+        if let Some(l) = logs {
+            if fm.logs.is_empty() {
+                fm.logs = l;
+            } else {
+                fm.logs.push('\n');
+                fm.logs.push_str(&l);
+            }
+        }
+        if let Some(code) = exit_code {
+            fm.exit_code = Some(code);
+        }
+
+        self.write_item(id, &doc)?;
+        Ok(())
+    }
+
+    /// Create a new playbook.
+    pub fn create_playbook(
+        &self,
+        title: &str,
+        automation_level: AutomationLevel,
+        capabilities: Vec<String>,
+        steps: Vec<PlaybookStep>,
+        verification: Vec<String>,
+        rollback: Vec<String>,
+    ) -> Result<Playbook> {
+        let id = self.next_id(&IdPrefix::Playbook)?;
+        let today = chrono::Local::now().date_naive();
+
+        let playbook = Playbook {
+            id: id.clone(),
+            title: title.to_string(),
+            automation_level,
+            version: 1,
+            prev_version: None,
+            changelog: None,
+            capabilities,
+            steps,
+            verification,
+            rollback,
+            created: today,
+            updated: today,
+        };
+
+        let doc = MarkplaneDocument {
+            frontmatter: &playbook,
+            body: String::new(),
+        };
+        let content = crate::frontmatter::write_frontmatter(&doc)?;
+
+        let playbooks_dir = self.item_dir(&IdPrefix::Playbook).join("items");
+        fs::create_dir_all(&playbooks_dir)?;
+        let path = playbooks_dir.join(format!("{}.md", id));
+        fs::write(&path, content)?;
+
+        Ok(playbook)
+    }
+
+    /// Promote a playbook to the next automation level (L0→L1→L2→L3).
+    ///
+    /// Bumps the version, records the previous version, and stores a changelog
+    /// entry. Fails if the playbook is already at the maximum level (L3).
+    pub fn promote_playbook(&self, id: &str, changelog: Option<String>) -> Result<Playbook> {
+        let _lock = self.lock_item(id)?;
+        let mut doc: MarkplaneDocument<Playbook> = self.get_playbook(id)?;
+        let fm = &mut doc.frontmatter;
+
+        let next_level = match fm.automation_level {
+            AutomationLevel::L0 => AutomationLevel::L1,
+            AutomationLevel::L1 => AutomationLevel::L2,
+            AutomationLevel::L2 => AutomationLevel::L3,
+            AutomationLevel::L3 => {
+                return Err(crate::MarkplaneError::Config(format!(
+                    "{} is already at the maximum automation level (l3)",
+                    id
+                )));
+            }
+        };
+
+        let prev_level = fm.automation_level.clone();
+        fm.prev_version = Some(fm.version.to_string());
+        fm.version += 1;
+        fm.automation_level = next_level.clone();
+        fm.changelog =
+            Some(changelog.unwrap_or_else(|| format!("Promoted {} → {}", prev_level, next_level)));
+        fm.updated = chrono::Local::now().date_naive();
+
+        self.write_item(id, &doc)?;
+
+        Ok(doc.frontmatter.clone())
     }
 }
 
@@ -647,5 +843,31 @@ mod tests {
         let archived = project.list_notes_filtered(true).unwrap();
         assert_eq!(archived.len(), 1);
         assert_eq!(archived[0].frontmatter.id, note2.id);
+    }
+
+    #[test]
+    fn test_promote_playbook() {
+        let (_tmp, project) = setup_project();
+
+        let pb = project
+            .create_playbook("Deploy", AutomationLevel::L1, vec![], vec![], vec![], vec![])
+            .unwrap();
+        assert_eq!(pb.automation_level, AutomationLevel::L1);
+        assert_eq!(pb.version, 1);
+
+        // L1 → L2: version bumps, prev_version + changelog recorded
+        let promoted = project.promote_playbook(&pb.id, None).unwrap();
+        assert_eq!(promoted.automation_level, AutomationLevel::L2);
+        assert_eq!(promoted.version, 2);
+        assert_eq!(promoted.prev_version.as_deref(), Some("1"));
+        assert!(promoted.changelog.is_some());
+
+        // Change is persisted to disk
+        let reloaded = project.get_playbook(&pb.id).unwrap();
+        assert_eq!(reloaded.frontmatter.automation_level, AutomationLevel::L2);
+
+        // L2 → L3, then promoting past L3 fails
+        project.promote_playbook(&pb.id, None).unwrap();
+        assert!(project.promote_playbook(&pb.id, None).is_err());
     }
 }

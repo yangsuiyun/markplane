@@ -17,7 +17,7 @@ pub const RANDOM_ID_ALPHABET: &[u8] = b"abcdefghijkmnpqrstuvwxyz23456789";
 /// Length of the random suffix in generated IDs.
 pub const RANDOM_ID_LENGTH: usize = 5;
 
-/// Prefix for Markplane item IDs: EPIC, TASK, PLAN, NOTE.
+/// Prefix for Markplane item IDs.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum IdPrefix {
@@ -25,6 +25,8 @@ pub enum IdPrefix {
     Task,
     Plan,
     Note,
+    Run,
+    Playbook,
 }
 
 impl IdPrefix {
@@ -35,6 +37,8 @@ impl IdPrefix {
             IdPrefix::Task => "TASK",
             IdPrefix::Plan => "PLAN",
             IdPrefix::Note => "NOTE",
+            IdPrefix::Run => "RUN",
+            IdPrefix::Playbook => "PLAYBOOK",
         }
     }
 
@@ -45,6 +49,8 @@ impl IdPrefix {
             IdPrefix::Task => "backlog",
             IdPrefix::Plan => "plans",
             IdPrefix::Note => "notes",
+            IdPrefix::Run => "runs",
+            IdPrefix::Playbook => "playbooks",
         }
     }
 
@@ -55,6 +61,8 @@ impl IdPrefix {
             "TASK" => Ok(IdPrefix::Task),
             "PLAN" => Ok(IdPrefix::Plan),
             "NOTE" => Ok(IdPrefix::Note),
+            "RUN" => Ok(IdPrefix::Run),
+            "PLAYBOOK" => Ok(IdPrefix::Playbook),
             _ => Err(MarkplaneError::InvalidId(format!("Unknown prefix: {}", s))),
         }
     }
@@ -516,6 +524,114 @@ impl FromStr for WorkMode {
     }
 }
 
+/// Run status: execution state
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RunStatus {
+    Pending,
+    Running,
+    Success,
+    Failed,
+    Cancelled,
+}
+
+impl fmt::Display for RunStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RunStatus::Pending => write!(f, "pending"),
+            RunStatus::Running => write!(f, "running"),
+            RunStatus::Success => write!(f, "success"),
+            RunStatus::Failed => write!(f, "failed"),
+            RunStatus::Cancelled => write!(f, "cancelled"),
+        }
+    }
+}
+
+impl FromStr for RunStatus {
+    type Err = MarkplaneError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "pending" => Ok(RunStatus::Pending),
+            "running" => Ok(RunStatus::Running),
+            "success" => Ok(RunStatus::Success),
+            "failed" => Ok(RunStatus::Failed),
+            "cancelled" => Ok(RunStatus::Cancelled),
+            _ => Err(MarkplaneError::Config(format!("Unknown run status: {}", s))),
+        }
+    }
+}
+
+/// Run executor type
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RunExecutor {
+    Human,
+    Ai,
+    Script,
+    Cron,
+}
+
+impl fmt::Display for RunExecutor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RunExecutor::Human => write!(f, "human"),
+            RunExecutor::Ai => write!(f, "ai"),
+            RunExecutor::Script => write!(f, "script"),
+            RunExecutor::Cron => write!(f, "cron"),
+        }
+    }
+}
+
+impl FromStr for RunExecutor {
+    type Err = MarkplaneError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "human" => Ok(RunExecutor::Human),
+            "ai" => Ok(RunExecutor::Ai),
+            "script" => Ok(RunExecutor::Script),
+            "cron" => Ok(RunExecutor::Cron),
+            _ => Err(MarkplaneError::Config(format!("Unknown executor: {}", s))),
+        }
+    }
+}
+
+/// Automation level for playbooks
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AutomationLevel {
+    L0,  // Manual, no documentation
+    L1,  // Documented, AI can read
+    L2,  // AI semi-auto, dry-run support
+    L3,  // Fully automated, cron/event trigger
+}
+
+impl fmt::Display for AutomationLevel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AutomationLevel::L0 => write!(f, "l0"),
+            AutomationLevel::L1 => write!(f, "l1"),
+            AutomationLevel::L2 => write!(f, "l2"),
+            AutomationLevel::L3 => write!(f, "l3"),
+        }
+    }
+}
+
+impl FromStr for AutomationLevel {
+    type Err = MarkplaneError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s.to_lowercase().as_str() {
+            "l0" | "l0-manual" | "manual" => Ok(AutomationLevel::L0),
+            "l1" | "l1-documented" | "documented" => Ok(AutomationLevel::L1),
+            "l2" | "l2-semiauto" | "semiauto" => Ok(AutomationLevel::L2),
+            "l3" | "l3-auto" | "auto" | "automated" => Ok(AutomationLevel::L3),
+            _ => Err(MarkplaneError::Config(format!("Unknown automation level: {}", s))),
+        }
+    }
+}
+
 // ── Entity Structs ─────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -609,6 +725,84 @@ pub struct Note {
     pub tags: Vec<String>,
     pub created: NaiveDate,
     pub updated: NaiveDate,
+}
+
+/// Run: execution record for a task
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Run {
+    pub id: String,
+    /// Associated task ID
+    pub task_id: String,
+    /// Execution status
+    pub status: RunStatus,
+    /// Who/what executed
+    pub executor: RunExecutor,
+    /// Node/machine name (optional)
+    #[serde(default)]
+    pub node: Option<String>,
+    /// When the run started
+    pub started_at: chrono::DateTime<chrono::Local>,
+    /// When the run finished (null if still running)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<chrono::DateTime<chrono::Local>>,
+    /// Execution logs
+    #[serde(default)]
+    pub logs: String,
+    /// List of artifact paths/URLs
+    #[serde(default)]
+    pub artifacts: Vec<String>,
+    /// Exit code (null if still running or not applicable)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i32>,
+    /// Associated playbook ID (if executed from a playbook)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playbook_id: Option<String>,
+    pub created: NaiveDate,
+}
+
+/// Playbook: reusable SOP for automating tasks
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Playbook {
+    pub id: String,
+    pub title: String,
+    /// Automation level: L0-L3
+    pub automation_level: AutomationLevel,
+    /// Version number
+    pub version: u32,
+    /// Previous version ID
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev_version: Option<String>,
+    /// What changed in this version
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changelog: Option<String>,
+    /// Required capabilities (e.g., docker, kubectl)
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+    /// Execution steps
+    #[serde(default)]
+    pub steps: Vec<PlaybookStep>,
+    /// Verification commands
+    #[serde(default)]
+    pub verification: Vec<String>,
+    /// Rollback commands
+    #[serde(default)]
+    pub rollback: Vec<String>,
+    pub created: NaiveDate,
+    pub updated: NaiveDate,
+}
+
+/// A single step in a playbook
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PlaybookStep {
+    pub name: String,
+    /// Command to execute
+    pub command: String,
+    /// Dry-run command (for L2 confirmation)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dry_run: Option<String>,
+    /// Step dependencies (other step names that must complete first)
+    #[serde(default)]
+    pub requires: Vec<String>,
 }
 
 // ── Config ─────────────────────────────────────────────────────────────────

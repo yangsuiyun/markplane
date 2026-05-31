@@ -52,6 +52,7 @@ pub struct TaskUpdate {
     pub due_at: Patch<NaiveDate>,
     pub next_action: Patch<String>,
     pub playbook_id: Patch<String>,
+    pub latest_run_id: Patch<String>,
 }
 
 /// Fields that can be updated on an Epic.
@@ -121,6 +122,7 @@ pub struct UpdateFields {
     pub due_at: Patch<NaiveDate>,
     pub next_action: Patch<String>,
     pub playbook_id: Patch<String>,
+    pub latest_run_id: Patch<String>,
 }
 
 /// Apply tag changes: retain non-removed tags, then push non-duplicate adds.
@@ -653,6 +655,12 @@ impl Project {
                 doc.frontmatter.updated = today;
                 self.write_item(id, &doc)?;
             }
+            IdPrefix::Run | IdPrefix::Playbook => {
+                return Err(MarkplaneError::Config(format!(
+                    "{} does not support status update via this method",
+                    prefix
+                )));
+            }
         }
 
         Ok(())
@@ -720,6 +728,11 @@ impl Project {
         match &u.playbook_id {
             Patch::Set(v) => fm.playbook_id = Some(v.clone()),
             Patch::Clear => fm.playbook_id = None,
+            Patch::Unchanged => {}
+        }
+        match &u.latest_run_id {
+            Patch::Set(v) => fm.latest_run_id = Some(v.clone()),
+            Patch::Clear => fm.latest_run_id = None,
             Patch::Unchanged => {}
         }
         if let Some(ref new_body) = u.body {
@@ -851,6 +864,7 @@ impl Project {
                         due_at: fields.due_at,
                         next_action: fields.next_action,
                         playbook_id: fields.playbook_id,
+                        latest_run_id: fields.latest_run_id,
                     },
                 )
             }
@@ -985,6 +999,10 @@ impl Project {
                     },
                 )
             }
+            IdPrefix::Run | IdPrefix::Playbook => Err(MarkplaneError::Config(format!(
+                "{} does not support generic update, use dedicated methods",
+                prefix
+            ))),
         }
     }
 

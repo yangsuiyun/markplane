@@ -327,6 +327,8 @@ async fn run_file_watcher(root: PathBuf, tx: broadcast::Sender<String>) -> anyho
                     markplane_core::IdPrefix::Task => "task",
                     markplane_core::IdPrefix::Plan => "plan",
                     markplane_core::IdPrefix::Note => "note",
+                    markplane_core::IdPrefix::Run => "run",
+                    markplane_core::IdPrefix::Playbook => "playbook",
                 };
                 serde_json::json!({
                     "type": "file_changed",
@@ -1077,7 +1079,7 @@ async fn get_summary(
         .iter()
         .filter(|t| completed_statuses.contains(t.frontmatter.status.as_str()))
         .collect();
-    recent_done.sort_by(|a, b| b.frontmatter.updated.cmp(&a.frontmatter.updated));
+    recent_done.sort_by_key(|b| std::cmp::Reverse(b.frontmatter.updated));
     let recent_completions: Vec<_> = recent_done
         .iter()
         .take(5)
@@ -1642,6 +1644,7 @@ async fn update_task(
                     due_at: Patch::Unchanged,
                     next_action: Patch::Unchanged,
                     playbook_id: Patch::Unchanged,
+                    latest_run_id: Patch::Unchanged,
                 },
             )
             .map_err(map_core_error)?;

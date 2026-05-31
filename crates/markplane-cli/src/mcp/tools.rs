@@ -826,6 +826,7 @@ fn handle_update(project: &Project, args: &Value) -> Result<String, String> {
         due_at: Patch::Unchanged,
         next_action: Patch::Unchanged,
         playbook_id: Patch::Unchanged,
+        latest_run_id: Patch::Unchanged,
     };
 
     project.update_item(id, fields).map_err(|e| e.to_string())?;

@@ -17,7 +17,9 @@ mod mcp;
 mod metrics;
 mod note;
 mod plan;
+mod playbook_cmd;
 mod promote;
+mod run_cmd;
 mod serve;
 mod show;
 mod stale;
@@ -355,6 +357,51 @@ pub enum Commands {
     /// Show today's focus: due today, due this week, waiting AI, blocked
     Focus,
 
+    /// Manage task execution runs
+    Run {
+        /// Subcommand: start, log, complete, list, show
+        subcommand: String,
+        /// Task ID (for start)
+        #[arg(long)]
+        task: Option<String>,
+        /// Run ID (for log, complete, show)
+        #[arg(long)]
+        run: Option<String>,
+        /// Executor type: human, ai, script, cron (for start)
+        #[arg(long)]
+        executor: Option<String>,
+        /// Status for complete: success, failed (for complete)
+        #[arg(long)]
+        status: Option<String>,
+        /// Log message (for log)
+        #[arg(long)]
+        log: Option<String>,
+        /// Node name (for start)
+        #[arg(long)]
+        node: Option<String>,
+    },
+
+    /// Manage reusable playbooks (SOPs/Skills)
+    Playbook {
+        /// Subcommand: create, list, show, add-step, promote
+        subcommand: String,
+        /// Playbook title (for create)
+        #[arg(long)]
+        title: Option<String>,
+        /// Playbook ID (for show, add-step)
+        #[arg(long)]
+        id: Option<String>,
+        /// Automation level: l0, l1, l2, l3 (for create)
+        #[arg(long)]
+        level: Option<String>,
+        /// Step name (for add-step)
+        #[arg(long)]
+        step: Option<String>,
+        /// Command (for add-step)
+        #[arg(long)]
+        command: Option<String>,
+    },
+
     /// Start the web UI server
     Serve {
         /// Port to listen on
@@ -514,6 +561,23 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
         Commands::ClaudeMd => claude_md::run(),
         Commands::Dashboard => dashboard::run(),
         Commands::Focus => focus::run(),
+        Commands::Run {
+            subcommand,
+            task,
+            run,
+            executor,
+            status,
+            log,
+            node,
+        } => run_cmd::run(subcommand, task, run, executor, status, log, node),
+        Commands::Playbook {
+            subcommand,
+            title,
+            id,
+            level,
+            step,
+            command,
+        } => playbook_cmd::run(subcommand, title, id, level, step, command),
         Commands::Serve { port, open, dev } => {
             let rt = tokio::runtime::Runtime::new()?;
             rt.block_on(serve::run(port, open, dev))

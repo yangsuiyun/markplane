@@ -149,6 +149,9 @@ fn update_related(
             doc.frontmatter.updated = today;
             project.write_item(id, &doc)?;
         }
+        IdPrefix::Run | IdPrefix::Playbook => {
+            // Run and Playbook don't support related links
+        }
     }
     Ok(())
 }

@@ -1,5 +1,5 @@
 use colored::Colorize;
-use markplane_core::{Epic, IdPrefix, MarkplaneDocument, Note, Plan, Project, Task, parse_id};
+use markplane_core::{Epic, IdPrefix, MarkplaneDocument, Note, Plan, Playbook, Project, Run, Task, parse_id};
 
 use super::formatting::{colorize_priority, colorize_status};
 
@@ -12,6 +12,8 @@ pub fn run(id: String) -> anyhow::Result<()> {
         IdPrefix::Epic => show_epic(&project, &id)?,
         IdPrefix::Plan => show_plan(&project, &id)?,
         IdPrefix::Note => show_note(&project, &id)?,
+        IdPrefix::Run => show_run(&project, &id)?,
+        IdPrefix::Playbook => show_playbook(&project, &id)?,
     }
 
     Ok(())
@@ -158,6 +160,68 @@ fn show_note(project: &Project, id: &str) -> anyhow::Result<()> {
     if !fm.related.is_empty() {
         println!("  Related: {}", fm.related.join(", "));
     }
+    println!("  Created: {}", fm.created);
+    println!("  Updated: {}", fm.updated);
+
+    if !doc.body.trim().is_empty() {
+        println!();
+        println!("{}", "─".repeat(60).dimmed());
+        println!("{}", doc.body.trim());
+    }
+
+    Ok(())
+}
+
+fn show_run(project: &Project, id: &str) -> anyhow::Result<()> {
+    let doc: MarkplaneDocument<Run> = project.get_run(id)?;
+    let fm = &doc.frontmatter;
+
+    println!("{}", fm.id.bold());
+    println!();
+    println!("  Task:    {}", fm.task_id);
+    println!("  Status:  {}", fm.status);
+    println!("  Executor: {}", fm.executor);
+    if let Some(ref node) = fm.node {
+        println!("  Node:    {}", node);
+    }
+    println!("  Started: {}", fm.started_at);
+    if let Some(ref finished) = fm.finished_at {
+        println!("  Finished: {}", finished);
+    }
+    if let Some(code) = fm.exit_code {
+        println!("  Exit:    {}", code);
+    }
+    if let Some(ref playbook) = fm.playbook_id {
+        println!("  Playbook: {}", playbook);
+    }
+    if !fm.artifacts.is_empty() {
+        println!("  Artifacts: {}", fm.artifacts.join(", "));
+    }
+
+    if !fm.logs.is_empty() {
+        println!();
+        println!("{}", "─".repeat(60).dimmed());
+        println!("{}", fm.logs.trim());
+    }
+
+    Ok(())
+}
+
+fn show_playbook(project: &Project, id: &str) -> anyhow::Result<()> {
+    let doc: MarkplaneDocument<Playbook> = project.get_playbook(id)?;
+    let fm = &doc.frontmatter;
+
+    println!("{}", fm.id.bold());
+    println!("{}", fm.title.bold().white());
+    println!();
+    println!("  Level:   {}", fm.automation_level);
+    println!("  Version: {}", fm.version);
+    if !fm.capabilities.is_empty() {
+        println!("  Caps:    {}", fm.capabilities.join(", "));
+    }
+    println!("  Steps:   {}", fm.steps.len());
+    println!("  Verified: {}", fm.verification.len());
+    println!("  Rollback: {}", fm.rollback.len());
     println!("  Created: {}", fm.created);
     println!("  Updated: {}", fm.updated);
 

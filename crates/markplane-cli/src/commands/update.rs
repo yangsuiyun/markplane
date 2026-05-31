@@ -124,6 +124,7 @@ pub fn run(
         due_at: due_patch,
         next_action: next_action_patch,
         playbook_id: Patch::Unchanged,
+        latest_run_id: Patch::Unchanged,
     };
 
     project.update_item(&id, fields)?;
