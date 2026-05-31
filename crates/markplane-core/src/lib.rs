@@ -16,9 +16,10 @@ pub use frontmatter::{parse_frontmatter, parse_frontmatter_raw, write_frontmatte
 pub use links::{LinkAction, LinkRelation};
 pub use models::{
     AutomationLevel, Config, Effort, Epic, EpicStatus, Horizon, IdPrefix, MarkplaneDocument,
-    Note, NoteStatus, Plan, PlanStatus, Playbook, PlaybookStep, Priority, Run, RunExecutor,
-    RunStatus, StatusCategory, Task, TaskWorkflow, WorkMode, WorkflowConfig, default_note_types,
-    default_task_types, default_task_workflow, generate_random_id, parse_id,
+    Note, NoteStatus, Plan, PlanStatus, Playbook, PlaybookStep, Priority, Run, RunAuthorization,
+    RunExecutor, RunStatus, StatusCategory, Task, TaskWorkflow, WorkMode, WorkflowConfig,
+    authorize_run, default_note_types, default_task_types, default_task_workflow,
+    generate_random_id, parse_id,
 };
 pub use project::{
     EpicUpdate, MoveDirective, NoteUpdate, Patch, PlanUpdate, Project, TaskUpdate, UpdateFields,

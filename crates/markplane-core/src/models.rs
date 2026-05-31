@@ -524,6 +524,16 @@ impl FromStr for WorkMode {
     }
 }
 
+impl WorkMode {
+    /// Whether an AI executor may autonomously pick up a task in this mode.
+    ///
+    /// Only `ai-runnable` and `automated` tasks are eligible; `human-only` and
+    /// `ai-assisted` always require a human in the loop.
+    pub fn allows_ai_pickup(&self) -> bool {
+        matches!(self, WorkMode::AiRunnable | WorkMode::Automated)
+    }
+}
+
 /// Run status: execution state
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -629,6 +639,64 @@ impl FromStr for AutomationLevel {
             "l3" | "l3-auto" | "auto" | "automated" => Ok(AutomationLevel::L3),
             _ => Err(MarkplaneError::Config(format!("Unknown automation level: {}", s))),
         }
+    }
+}
+
+// ── Run Authorization Gate ──────────────────────────────────────────────────
+
+/// Decision returned by the run authorization gate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunAuthorization {
+    /// Execution is permitted without human intervention.
+    Allowed,
+    /// Execution requires explicit human approval (e.g. dry-run review).
+    RequiresApproval(String),
+    /// Execution is forbidden for this work mode / automation level.
+    Denied(String),
+}
+
+/// Authorize a run given the task's work mode, the automation level of its
+/// playbook (`None` when no playbook is attached — treated as L0), and the
+/// executor requesting the run.
+///
+/// The gate only constrains autonomous executors (`Ai`, `Cron`). Operator-driven
+/// executors (`Human`, `Script`) are always allowed — a human is already in the
+/// loop. The matrix encodes the automation boundary: `human-only` is never
+/// AI-runnable, `ai-assisted` always needs approval, `ai-runnable` runs freely
+/// except L2 (dry-run review first), and `automated` only runs unattended with
+/// an L3 playbook.
+pub fn authorize_run(
+    mode: Option<WorkMode>,
+    level: Option<AutomationLevel>,
+    executor: &RunExecutor,
+) -> RunAuthorization {
+    // Operator-driven executors bypass the gate — a human is acting directly.
+    if matches!(executor, RunExecutor::Human | RunExecutor::Script) {
+        return RunAuthorization::Allowed;
+    }
+
+    let level = level.unwrap_or(AutomationLevel::L0);
+
+    match mode {
+        None => RunAuthorization::Denied(
+            "task has no work mode set; AI may not pick up untriaged tasks".into(),
+        ),
+        Some(WorkMode::HumanOnly) => RunAuthorization::Denied("task is human-only".into()),
+        Some(WorkMode::AiAssisted) => {
+            RunAuthorization::RequiresApproval("ai-assisted tasks require human approval".into())
+        }
+        Some(WorkMode::AiRunnable) => match level {
+            AutomationLevel::L2 => RunAuthorization::RequiresApproval(
+                "L2 playbook requires dry-run review before execution".into(),
+            ),
+            _ => RunAuthorization::Allowed,
+        },
+        Some(WorkMode::Automated) => match level {
+            AutomationLevel::L3 => RunAuthorization::Allowed,
+            _ => RunAuthorization::Denied(
+                "automated mode requires an L3 playbook for unattended execution".into(),
+            ),
+        },
     }
 }
 
@@ -1238,5 +1306,106 @@ updated: 2026-02-09
             let parsed: NoteStatus = s.parse().unwrap();
             assert_eq!(parsed, status);
         }
+    }
+
+    // ── Run authorization gate ───────────────────────────────────────────
+
+    #[test]
+    fn test_work_mode_allows_ai_pickup() {
+        assert!(!WorkMode::HumanOnly.allows_ai_pickup());
+        assert!(!WorkMode::AiAssisted.allows_ai_pickup());
+        assert!(WorkMode::AiRunnable.allows_ai_pickup());
+        assert!(WorkMode::Automated.allows_ai_pickup());
+    }
+
+    #[test]
+    fn test_authorize_run_operator_executors_always_allowed() {
+        // Human/Script executors bypass the gate regardless of mode/level.
+        for exec in [RunExecutor::Human, RunExecutor::Script] {
+            assert_eq!(
+                authorize_run(Some(WorkMode::HumanOnly), None, &exec),
+                RunAuthorization::Allowed
+            );
+            assert_eq!(
+                authorize_run(None, Some(AutomationLevel::L0), &exec),
+                RunAuthorization::Allowed
+            );
+        }
+    }
+
+    #[test]
+    fn test_authorize_run_full_matrix_for_ai() {
+        use AutomationLevel::*;
+        use RunAuthorization::*;
+        let levels = [None, Some(L0), Some(L1), Some(L2), Some(L3)];
+
+        // human-only: always denied.
+        for lvl in levels.iter().cloned() {
+            assert!(matches!(
+                authorize_run(Some(WorkMode::HumanOnly), lvl, &RunExecutor::Ai),
+                Denied(_)
+            ));
+        }
+
+        // ai-assisted: always requires approval.
+        for lvl in levels.iter().cloned() {
+            assert!(matches!(
+                authorize_run(Some(WorkMode::AiAssisted), lvl, &RunExecutor::Ai),
+                RequiresApproval(_)
+            ));
+        }
+
+        // ai-runnable: L2 requires approval, everything else (incl. no playbook) allowed.
+        assert_eq!(
+            authorize_run(Some(WorkMode::AiRunnable), None, &RunExecutor::Ai),
+            Allowed
+        );
+        assert_eq!(
+            authorize_run(Some(WorkMode::AiRunnable), Some(L0), &RunExecutor::Ai),
+            Allowed
+        );
+        assert_eq!(
+            authorize_run(Some(WorkMode::AiRunnable), Some(L1), &RunExecutor::Ai),
+            Allowed
+        );
+        assert!(matches!(
+            authorize_run(Some(WorkMode::AiRunnable), Some(L2), &RunExecutor::Ai),
+            RequiresApproval(_)
+        ));
+        assert_eq!(
+            authorize_run(Some(WorkMode::AiRunnable), Some(L3), &RunExecutor::Ai),
+            Allowed
+        );
+
+        // automated: only L3 allowed (unattended), everything else denied.
+        for lvl in [None, Some(L0), Some(L1), Some(L2)] {
+            assert!(matches!(
+                authorize_run(Some(WorkMode::Automated), lvl, &RunExecutor::Ai),
+                Denied(_)
+            ));
+        }
+        assert_eq!(
+            authorize_run(Some(WorkMode::Automated), Some(L3), &RunExecutor::Ai),
+            Allowed
+        );
+
+        // mode unset: denied (no untriaged auto-pickup).
+        assert!(matches!(
+            authorize_run(None, Some(L3), &RunExecutor::Ai),
+            Denied(_)
+        ));
+    }
+
+    #[test]
+    fn test_authorize_run_cron_matches_ai() {
+        // Cron is also an autonomous executor subject to the gate.
+        assert_eq!(
+            authorize_run(Some(WorkMode::Automated), Some(AutomationLevel::L3), &RunExecutor::Cron),
+            RunAuthorization::Allowed
+        );
+        assert!(matches!(
+            authorize_run(Some(WorkMode::AiRunnable), Some(AutomationLevel::L2), &RunExecutor::Cron),
+            RunAuthorization::RequiresApproval(_)
+        ));
     }
 }
