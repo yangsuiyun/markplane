@@ -3,6 +3,7 @@ use markplane_core::{
     MarkplaneDocument, Project, RunAuthorization, RunExecutor, RunStatus, Task, authorize_run,
 };
 
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     subcommand: String,
     task_id: Option<String>,

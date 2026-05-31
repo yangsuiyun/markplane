@@ -223,14 +223,15 @@ fn test_tools_list() {
     assert!(tool_names.contains(&"markplane_archive"));
     assert!(tool_names.contains(&"markplane_unarchive"));
     assert!(tool_names.contains(&"markplane_move"));
+    assert!(tool_names.contains(&"markplane_next"));
     assert!(
         !tool_names.contains(&"markplane_stale"),
         "markplane_stale should be removed"
     );
     assert_eq!(
         tool_names.len(),
-        15,
-        "Expected 15 tools, got: {:?}",
+        16,
+        "Expected 16 tools, got: {:?}",
         tool_names
     );
 }

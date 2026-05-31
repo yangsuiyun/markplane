@@ -3,6 +3,7 @@ use markplane_core::{Effort, Patch, Priority, Project, TaskUpdate};
 
 use super::parse_comma_list;
 
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     title: String,
     item_type: Option<String>,

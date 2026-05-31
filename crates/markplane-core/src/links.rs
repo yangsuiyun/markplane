@@ -264,27 +264,18 @@ impl Project {
 
         // Cycle detection for dependency relationships
         if action == LinkAction::Add {
-            match relation {
-                LinkRelation::Blocks => {
-                    // Adding from→blocks→to: check if to can already reach from via blocks
-                    if has_path(self, to, from)? {
-                        return Err(MarkplaneError::InvalidLink(format!(
-                            "Adding {} blocks {} would create a dependency cycle",
-                            from, to
-                        )));
-                    }
-                }
-                LinkRelation::DependsOn => {
-                    // Adding from→depends_on→to means to→blocks→from logically.
-                    // Check if from can already reach to via blocks.
-                    if has_path(self, from, to)? {
-                        return Err(MarkplaneError::InvalidLink(format!(
-                            "Adding {} depends_on {} would create a dependency cycle",
-                            from, to
-                        )));
-                    }
-                }
-                _ => {}
+            // Blocks: from→blocks→to, reject if `to` already reaches `from`.
+            // DependsOn: from→depends_on→to, reject if `from` already reaches `to`.
+            let cycle = match relation {
+                LinkRelation::Blocks => Some((has_path(self, to, from)?, "blocks")),
+                LinkRelation::DependsOn => Some((has_path(self, from, to)?, "depends_on")),
+                _ => None,
+            };
+            if let Some((true, rel)) = cycle {
+                return Err(MarkplaneError::InvalidLink(format!(
+                    "Adding {} {} {} would create a dependency cycle",
+                    from, rel, to
+                )));
             }
         }
 
