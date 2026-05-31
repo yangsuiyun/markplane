@@ -4,7 +4,7 @@ use std::fs;
 use markplane_core::{
     Effort, LinkAction, LinkRelation, MarkplaneDocument, MoveDirective, Note, Patch, Priority,
     Project, QueryFilter, ScanScope, StatusCategory, Task, UpdateFields, build_reference_graph,
-    validate_references,
+    find_ai_ready_tasks, validate_references,
 };
 use serde_json::{Value, json};
 
@@ -407,6 +407,20 @@ pub fn list_tools(project: &Project) -> Value {
                     },
                     "required": ["id"]
                 }
+            },
+            {
+                "name": "markplane_next",
+                "description": "List tasks an executor may pick up next. With for=ai (default), returns tasks an AI/cron executor may autonomously pick up: open non-draft status, all dependencies done, an explicit next action, and a work mode that allows AI pickup (ai-runnable or automated). Ordered by urgency.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "for": {
+                            "type": "string",
+                            "description": "Audience: ai (default) — tasks AI may autonomously pick up"
+                        }
+                    },
+                    "required": []
+                }
             }
         ]
     })
@@ -430,6 +444,7 @@ pub fn call_tool(id: Value, project: &Project, name: &str, args: Value) -> JsonR
         "markplane_check" => handle_check(project),
         "markplane_archive" => handle_archive(project, &args),
         "markplane_unarchive" => handle_unarchive(project, &args),
+        "markplane_next" => handle_next(project, &args),
         _ => {
             return JsonRpcResponse::error(id, METHOD_NOT_FOUND, format!("Unknown tool: {}", name));
         }
@@ -616,6 +631,37 @@ fn handle_query(project: &Project, args: &Value) -> Result<String, String> {
             ));
         }
     };
+
+    serde_json::to_string_pretty(&results).map_err(|e| e.to_string())
+}
+
+fn handle_next(project: &Project, args: &Value) -> Result<String, String> {
+    let audience = args.get("for").and_then(|v| v.as_str()).unwrap_or("ai");
+    if audience != "ai" {
+        return Err(format!("Unknown 'for' value: {}. Expected: ai", audience));
+    }
+
+    let config = project.load_config().map_err(|e| e.to_string())?;
+    let items = project
+        .list_tasks(&QueryFilter::default())
+        .map_err(|e| e.to_string())?;
+    let ready = find_ai_ready_tasks(&items, &config.workflows.task);
+
+    let results: Vec<Value> = ready
+        .iter()
+        .map(|doc| {
+            let fm = &doc.frontmatter;
+            json!({
+                "id": fm.id,
+                "title": fm.title,
+                "priority": fm.priority.to_string(),
+                "horizon": fm.horizon.as_ref().map(|h| h.to_string()),
+                "due": fm.due_at.map(|d| d.to_string()),
+                "next_action": fm.next_action,
+                "playbook_id": fm.playbook_id,
+            })
+        })
+        .collect();
 
     serde_json::to_string_pretty(&results).map_err(|e| e.to_string())
 }
