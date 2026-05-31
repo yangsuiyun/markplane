@@ -1628,6 +1628,108 @@ pub fn find_blocked_items<'a>(
         .collect()
 }
 
+/// Rank a horizon for urgency ordering (shorter horizon first; undated last).
+fn horizon_rank(h: &Option<Horizon>) -> u8 {
+    match h {
+        Some(Horizon::Minutes) => 0,
+        Some(Horizon::Hours) => 1,
+        Some(Horizon::Days) => 2,
+        Some(Horizon::Weeks) => 3,
+        None => 4,
+    }
+}
+
+/// Rank a priority for ordering (critical first).
+fn priority_order(p: &Priority) -> u8 {
+    match p {
+        Priority::Critical => 0,
+        Priority::High => 1,
+        Priority::Medium => 2,
+        Priority::Low => 3,
+        Priority::Someday => 4,
+    }
+}
+
+/// Find tasks that an AI executor may autonomously pick up right now.
+///
+/// A task is "AI-ready" when it is in an open, non-draft status
+/// (backlog/planned/active), all of its dependencies are done, it carries an
+/// explicit next action, and its work mode allows AI pickup (`ai-runnable` or
+/// `automated`). This is the readiness boundary: the gate (`authorize_run`)
+/// still decides whether a *run* of a ready task may proceed unattended.
+///
+/// Results are ordered by urgency: earliest due date first (undated last),
+/// then shortest horizon, then highest priority, then ID.
+pub fn find_ai_ready_tasks<'a>(
+    items: &'a [MarkplaneDocument<Task>],
+    workflow: &TaskWorkflow,
+) -> Vec<&'a MarkplaneDocument<Task>> {
+    let completed_statuses: HashSet<&str> = workflow
+        .statuses_in(StatusCategory::Completed)
+        .iter()
+        .map(|s| s.as_str())
+        .collect();
+    let done_ids: HashSet<&str> = items
+        .iter()
+        .filter(|i| completed_statuses.contains(i.frontmatter.status.as_str()))
+        .map(|i| i.frontmatter.id.as_str())
+        .collect();
+
+    let ready_categories = [
+        StatusCategory::Backlog,
+        StatusCategory::Planned,
+        StatusCategory::Active,
+    ];
+
+    let mut ready: Vec<&MarkplaneDocument<Task>> = items
+        .iter()
+        .filter(|i| {
+            let fm = &i.frontmatter;
+
+            // Mode must allow autonomous AI pickup.
+            if !fm.mode.as_ref().is_some_and(|m| m.allows_ai_pickup()) {
+                return false;
+            }
+            // Must carry an explicit, non-empty next action.
+            if fm
+                .next_action
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or("")
+                .is_empty()
+            {
+                return false;
+            }
+            // Status must be open and non-draft.
+            if !workflow
+                .category_of(&fm.status)
+                .is_some_and(|c| ready_categories.contains(&c))
+            {
+                return false;
+            }
+            // All dependencies must be done.
+            fm.depends_on
+                .iter()
+                .all(|dep| done_ids.contains(dep.as_str()))
+        })
+        .collect();
+
+    ready.sort_by(|a, b| {
+        let fa = &a.frontmatter;
+        let fb = &b.frontmatter;
+        // Due date ascending, undated last.
+        let due_a = (fa.due_at.is_none(), fa.due_at);
+        let due_b = (fb.due_at.is_none(), fb.due_at);
+        due_a
+            .cmp(&due_b)
+            .then_with(|| horizon_rank(&fa.horizon).cmp(&horizon_rank(&fb.horizon)))
+            .then_with(|| priority_order(&fa.priority).cmp(&priority_order(&fb.priority)))
+            .then_with(|| fa.id.cmp(&fb.id))
+    });
+
+    ready
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2179,6 +2281,226 @@ mod tests {
             .unwrap();
         let blocked = find_blocked_items(&items, &config.workflows.task);
         assert!(blocked.is_empty()); // No longer blocked
+    }
+
+    // ── find_ai_ready_tasks ──────────────────────────────────────────────
+
+    fn make_ai_ready(project: &Project, title: &str) -> String {
+        let t = project
+            .create_task(
+                title,
+                "feature",
+                Priority::Medium,
+                Effort::Small,
+                None,
+                vec![],
+                None,
+            )
+            .unwrap();
+        project
+            .update_task(
+                &t.id,
+                &TaskUpdate {
+                    status: Some("backlog".into()),
+                    mode: Patch::Set("ai-runnable".into()),
+                    next_action: Patch::Set("do the thing".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        t.id
+    }
+
+    #[test]
+    fn test_find_ai_ready_basic() {
+        let (_tmp, project) = setup_project();
+        let id = make_ai_ready(&project, "Ready task");
+        let config = project.load_config().unwrap();
+        let items = project.list_tasks(&QueryFilter::default()).unwrap();
+        let ready = find_ai_ready_tasks(&items, &config.workflows.task);
+        assert_eq!(ready.len(), 1);
+        assert_eq!(ready[0].frontmatter.id, id);
+    }
+
+    #[test]
+    fn test_find_ai_ready_excludes_non_ai_modes() {
+        let (_tmp, project) = setup_project();
+        for mode in ["human-only", "ai-assisted"] {
+            let t = project
+                .create_task(
+                    mode,
+                    "feature",
+                    Priority::Medium,
+                    Effort::Small,
+                    None,
+                    vec![],
+                    None,
+                )
+                .unwrap();
+            project
+                .update_task(
+                    &t.id,
+                    &TaskUpdate {
+                        status: Some("backlog".into()),
+                        mode: Patch::Set(mode.into()),
+                        next_action: Patch::Set("x".into()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        }
+        // Unset mode, otherwise ready.
+        let u = project
+            .create_task(
+                "unset",
+                "feature",
+                Priority::Medium,
+                Effort::Small,
+                None,
+                vec![],
+                None,
+            )
+            .unwrap();
+        project
+            .update_task(
+                &u.id,
+                &TaskUpdate {
+                    status: Some("backlog".into()),
+                    next_action: Patch::Set("x".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let config = project.load_config().unwrap();
+        let items = project.list_tasks(&QueryFilter::default()).unwrap();
+        assert!(find_ai_ready_tasks(&items, &config.workflows.task).is_empty());
+    }
+
+    #[test]
+    fn test_find_ai_ready_excludes_draft_and_missing_next_action() {
+        let (_tmp, project) = setup_project();
+        // Draft status (default) with mode + next_action.
+        let d = project
+            .create_task(
+                "draft",
+                "feature",
+                Priority::Medium,
+                Effort::Small,
+                None,
+                vec![],
+                None,
+            )
+            .unwrap();
+        project
+            .update_task(
+                &d.id,
+                &TaskUpdate {
+                    mode: Patch::Set("ai-runnable".into()),
+                    next_action: Patch::Set("x".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        // Backlog + mode but no next action.
+        let n = project
+            .create_task(
+                "no-action",
+                "feature",
+                Priority::Medium,
+                Effort::Small,
+                None,
+                vec![],
+                None,
+            )
+            .unwrap();
+        project
+            .update_task(
+                &n.id,
+                &TaskUpdate {
+                    status: Some("backlog".into()),
+                    mode: Patch::Set("ai-runnable".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let config = project.load_config().unwrap();
+        let items = project.list_tasks(&QueryFilter::default()).unwrap();
+        assert!(find_ai_ready_tasks(&items, &config.workflows.task).is_empty());
+    }
+
+    #[test]
+    fn test_find_ai_ready_excludes_unmet_dependency() {
+        let (_tmp, project) = setup_project();
+        let blocker = project
+            .create_task(
+                "blocker",
+                "feature",
+                Priority::Medium,
+                Effort::Small,
+                None,
+                vec![],
+                None,
+            )
+            .unwrap();
+        let dep_id = make_ai_ready(&project, "dependent");
+        let mut doc: MarkplaneDocument<Task> = project.read_item(&dep_id).unwrap();
+        doc.frontmatter.depends_on = vec![blocker.id.clone()];
+        project.write_item(&dep_id, &doc).unwrap();
+
+        let config = project.load_config().unwrap();
+        let items = project.list_tasks(&QueryFilter::default()).unwrap();
+        assert!(
+            find_ai_ready_tasks(&items, &config.workflows.task)
+                .iter()
+                .all(|t| t.frontmatter.id != dep_id)
+        );
+
+        // Once the blocker is done, the dependent becomes ready.
+        project.update_status(&blocker.id, "done").unwrap();
+        let items = project.list_tasks(&QueryFilter::default()).unwrap();
+        assert!(
+            find_ai_ready_tasks(&items, &config.workflows.task)
+                .iter()
+                .any(|t| t.frontmatter.id == dep_id)
+        );
+    }
+
+    #[test]
+    fn test_find_ai_ready_sorted_by_due_then_priority() {
+        let (_tmp, project) = setup_project();
+        let today = Local::now().date_naive();
+        // Undated, high priority.
+        let undated = make_ai_ready(&project, "undated-high");
+        project
+            .update_task(
+                &undated,
+                &TaskUpdate {
+                    priority: Some("high".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        // Due tomorrow, low priority — due date wins, sorts first.
+        let due_soon = make_ai_ready(&project, "due-soon-low");
+        project
+            .update_task(
+                &due_soon,
+                &TaskUpdate {
+                    priority: Some("low".into()),
+                    due_at: Patch::Set(today + chrono::Duration::days(1)),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let config = project.load_config().unwrap();
+        let items = project.list_tasks(&QueryFilter::default()).unwrap();
+        let ready = find_ai_ready_tasks(&items, &config.workflows.task);
+        assert_eq!(ready.len(), 2);
+        assert_eq!(ready[0].frontmatter.id, due_soon);
+        assert_eq!(ready[1].frontmatter.id, undated);
     }
 
     #[test]

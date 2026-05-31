@@ -23,7 +23,7 @@ pub use models::{
 };
 pub use project::{
     EpicUpdate, MoveDirective, NoteUpdate, Patch, PlanUpdate, Project, TaskUpdate, UpdateFields,
-    apply_tag_changes, find_blocked_items,
+    apply_tag_changes, find_ai_ready_tasks, find_blocked_items,
 };
 pub use query::{QueryFilter, ScanScope};
 pub use references::{
