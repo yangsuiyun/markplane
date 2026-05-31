@@ -15,6 +15,7 @@ mod link;
 mod ls;
 mod mcp;
 mod metrics;
+mod next;
 mod note;
 mod plan;
 mod playbook_cmd;
@@ -357,6 +358,13 @@ pub enum Commands {
     /// Show today's focus: due today, due this week, waiting AI, blocked
     Focus,
 
+    /// List tasks an executor may pick up next (--for ai)
+    Next {
+        /// Audience: ai (tasks AI may autonomously pick up)
+        #[arg(long = "for", default_value = "ai")]
+        r#for: String,
+    },
+
     /// Manage task execution runs
     Run {
         /// Subcommand: start, log, complete, list, show
@@ -564,6 +572,7 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
         Commands::ClaudeMd => claude_md::run(),
         Commands::Dashboard => dashboard::run(),
         Commands::Focus => focus::run(),
+        Commands::Next { r#for } => next::run(r#for),
         Commands::Run {
             subcommand,
             task,
