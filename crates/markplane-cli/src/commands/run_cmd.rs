@@ -1,5 +1,7 @@
 use colored::Colorize;
-use markplane_core::{Patch, Project, RunExecutor, RunStatus, TaskUpdate};
+use markplane_core::{
+    MarkplaneDocument, Project, RunAuthorization, RunExecutor, RunStatus, Task, authorize_run,
+};
 
 pub fn run(
     subcommand: String,
@@ -9,6 +11,7 @@ pub fn run(
     status: Option<String>,
     log: Option<String>,
     node: Option<String>,
+    approve: bool,
 ) -> anyhow::Result<()> {
     let project = Project::from_current_dir()?;
 
@@ -20,17 +23,30 @@ pub fn run(
                 .unwrap_or("human")
                 .parse::<RunExecutor>()?;
 
-            let is_ai = matches!(exec, RunExecutor::Ai);
-            let run = project.create_run(&task_id, exec, node, None)?;
+            // Authorization gate: the task's work mode and the automation level
+            // of its playbook decide whether this executor may run it.
+            let task: MarkplaneDocument<Task> = project.read_item(&task_id)?;
+            let mode = task.frontmatter.mode.clone();
+            let playbook_id = task.frontmatter.playbook_id.clone();
+            let level = match &playbook_id {
+                Some(pb_id) => Some(project.get_playbook(pb_id)?.frontmatter.automation_level),
+                None => None,
+            };
 
-            // Set mode to ai-runnable if executor is AI
-            if is_ai {
-                let task_update = TaskUpdate {
-                    mode: Patch::Set("ai-runnable".to_string()),
-                    ..Default::default()
-                };
-                let _ = project.update_task(&task_id, &task_update);
+            match authorize_run(mode, level, &exec) {
+                RunAuthorization::Denied(reason) => {
+                    anyhow::bail!("Run denied for {} (executor {}): {}", task_id, exec, reason);
+                }
+                RunAuthorization::RequiresApproval(reason) if !approve => {
+                    anyhow::bail!(
+                        "Run requires approval: {}. Re-run with --approve after dry-run review.",
+                        reason
+                    );
+                }
+                _ => {}
             }
+
+            let run = project.create_run(&task_id, exec, node, playbook_id)?;
 
             println!(
                 "{} {} for {} (executor: {})",

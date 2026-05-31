@@ -379,6 +379,9 @@ pub enum Commands {
         /// Node name (for start)
         #[arg(long)]
         node: Option<String>,
+        /// Approve a run that requires human approval (ai-assisted / L2 playbooks)
+        #[arg(long)]
+        approve: bool,
     },
 
     /// Manage reusable playbooks (SOPs/Skills)
@@ -569,7 +572,8 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
             status,
             log,
             node,
-        } => run_cmd::run(subcommand, task, run, executor, status, log, node),
+            approve,
+        } => run_cmd::run(subcommand, task, run, executor, status, log, node, approve),
         Commands::Playbook {
             subcommand,
             title,
