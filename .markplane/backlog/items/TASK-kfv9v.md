@@ -17,8 +17,10 @@ tags:
 - settings
 - templates
 position: a3
+mode: ai-runnable
+latest_run_id: RUN-rnrfi
 created: 2026-02-28
-updated: 2026-03-02
+updated: 2026-05-30
 ---
 
 # Template management UI
