@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人工作操作系统 (Personal Work OS) 产品方案与开源调研</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <!-- Header Section -->
+    <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-12 px-6 sm:px-12 shadow-xl border-b border-indigo-900">
+        <div class="max-w-6xl mx-auto">
+            <div class="flex items-center space-x-3 mb-4">
+                <span class="px-3 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-xs font-semibold tracking-wider uppercase border border-indigo-500/30">产品方案 & 调研报告</span>
+                <span class="text-slate-400 text-sm">| 2026年5月</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-300">
+                个人工作操作系统 (Personal Work OS)
+            </h1>
+            <p class="mt-3 text-lg text-slate-300 max-w-3xl leading-relaxed">
+                人机协作的任务中枢 —— 零自建后端、以 Git/Markdown 为骨干，解决个人与 AI 协同中的“忘、乱、断档”痛点。
+            </p>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-12">
+
+        <!-- Part 1: Pain Points & Requirements -->
+        <section class="space-y-6">
+            <div class="border-b border-slate-200 pb-3">
+                <h2 class="text-2xl font-bold text-slate-900 flex items-center">
+                    <svg class="w-6 h-6 mr-2 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                    Part 1：核心痛点与需求定义
+                </h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Pain Point 1 -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center space-x-3 mb-3">
+                        <span class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-md text-xs font-bold uppercase border border-rose-100">P0 级痛点</span>
+                        <h3 class="font-bold text-slate-900">忘 & 乱：状态失焦，杂事混杂</h3>
+                    </div>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-4">
+                        日常需求量大，周期跨度从分钟级到数周不等。状态散落在飞书、会话和人脑中，极易忘却，缺乏单一真相源。
+                    </p>
+                    <div class="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs">
+                        <span class="font-semibold text-slate-700">最小解：</span>单一真相源（SSOT）+ 今日/即将到期/等待谁的“三视图”。
+                    </div>
+                </div>
+
+                <!-- Pain Point 2 -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center space-x-3 mb-3">
+                        <span class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-md text-xs font-bold uppercase border border-rose-100">P0 级痛点</span>
+                        <h3 class="font-bold text-slate-900">与 AI 协作断档：上下文不连续</h3>
+                    </div>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-4">
+                        换会话或换机器后，AI 丢失了任务的历史背景（已做步骤、阶段性产物、限制），不得不反复向 AI 解释背景，造成协作断档。
+                    </p>
+                    <div class="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs">
+                        <span class="font-semibold text-slate-700">最小解：</span>任务级上下文持久化，以目录或总结文件为单元，AI 在 3 秒内直接接续。
+                    </div>
+                </div>
+
+                <!-- Pain Point 3 -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center space-x-3 mb-3">
+                        <span class="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-md text-xs font-bold uppercase border border-amber-100">P1 级痛点</span>
+                        <h3 class="font-bold text-slate-900">重复劳动：没有教会 AI</h3>
+                    </div>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-4">
+                        同类任务每次都要从头搭建、重写脚本，没有沉淀沉淀，无法让 AI 进行半自动、全自动运行。
+                    </p>
+                    <div class="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs">
+                        <span class="font-semibold text-slate-700">最小解：</span>Playbook（SOP/Skills）自动化成熟度演进路线（L0 → L3）。
+                    </div>
+                </div>
+
+                <!-- Pain Point 4 -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center space-x-3 mb-3">
+                        <span class="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-md text-xs font-bold uppercase border border-blue-100">P2 级痛点</span>
+                        <h3 class="font-bold text-slate-900">多机执行无统一视图</h3>
+                    </div>
+                    <p class="text-slate-600 text-sm leading-relaxed mb-4">
+                        由于涉及多台机器（Mac、集群、堡垒机等）干活，无法集中查看各次执行（Runs）的进度、日志、产物。
+                    </p>
+                    <div class="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs">
+                        <span class="font-semibold text-slate-700">最小解：</span>集中化的 Run 级历史，每次干完活，日志/产物自动汇聚回中枢。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Part 2: Object Model Mapping -->
+        <section class="space-y-6">
+            <div class="border-b border-slate-200 pb-3">
+                <h2 class="text-2xl font-bold text-slate-900 flex items-center">
+                    <svg class="w-6 h-6 mr-2 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    Part 2：共识核心对象模型
+                </h2>
+            </div>
+            <div class="bg-white p-8 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex flex-col md:flex-row items-center justify-between space-y-6 md:space-y-0 md:space-x-4">
+                    <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl w-full md:w-1/4 text-center">
+                        <div class="text-indigo-600 font-bold text-sm mb-1">1. Inbox Item (收件箱项)</div>
+                        <p class="text-xs text-slate-500">飞书、脑内想法等杂乱需求的第一站。进行快速分诊过滤。</p>
+                    </div>
+                    <div class="text-slate-400 font-bold hidden md:block">➔</div>
+                    <div class="bg-emerald-50 border border-emerald-100 p-4 rounded-xl w-full md:w-1/3 text-center relative shadow-sm">
+                        <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">SSOT</div>
+                        <div class="text-emerald-700 font-bold text-sm mb-1">2. Task (工作项)</div>
+                        <p class="text-xs text-slate-500">明确的业务目标。携带 <strong>Horizon</strong> (周期分级) 和 <strong>Mode</strong> (人机分工状态) 属性。</p>
+                    </div>
+                    <div class="text-slate-400 font-bold hidden md:block">➔</div>
+                    <div class="flex flex-col space-y-2 w-full md:w-1/3">
+                        <div class="bg-amber-50 border border-amber-100 p-3 rounded-lg text-center">
+                            <div class="text-amber-700 font-bold text-xs mb-0.5">3a. Run (执行记录)</div>
+                            <p class="text-[10px] text-slate-500">某一次具体协作/脚本运行（状态、日志、产物），实现可追溯。</p>
+                        </div>
+                        <div class="bg-purple-50 border border-purple-100 p-3 rounded-lg text-center">
+                            <div class="text-purple-700 font-bold text-xs mb-0.5">3b. Playbook (可复用SOP)</div>
+                            <p class="text-[10px] text-slate-500">版本化 SOP 与技能。通过 L0 → L3 自动化等级逐步“教会 AI”。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Part 3: Open-source Alternatives Evaluation -->
+        <section class="space-y-6">
+            <div class="border-b border-slate-200 pb-3">
+                <h2 class="text-2xl font-bold text-slate-900 flex items-center">
+                    <svg class="w-6 h-6 mr-2 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    Part 3：2026 优秀开源替代方案调研
+                </h2>
+            </div>
+
+            <!-- Signal Box -->
+            <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-lg">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <svg class="h-5 h-5 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
+                        </svg>
+                    </div>
+                    <div class="ml-3">
+                        <h3 class="text-sm font-bold text-amber-800">2026年重磅行业信号：重量级 Playbook 引擎的落幕</h3>
+                        <p class="mt-1 text-xs text-amber-700 leading-relaxed">
+                            开源多智能体项目 <strong>playbooks-ai/playbooks</strong> 于 2026 年初正式 sunset（关停）。作者研究发现：<strong>重量级 Playbook 专有 DSL 引擎已被轻量级 Markdown 格式 Skills 路线彻底击败</strong>。Agent 无需过于繁琐的骨架，自由格式 Markdown Skills 更有利于模型进化。因此，产品中 <strong>Playbooks 不要自创 DSL，直接写成 markdown 文本</strong> 供 AI 运行。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Markplane -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow overflow-hidden flex flex-col justify-between">
+                    <div class="p-6 space-y-3">
+                        <div class="flex justify-between items-start">
+                            <h3 class="font-extrabold text-slate-900 text-lg">Markplane</h3>
+                            <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded">五星强推</span>
+                        </div>
+                        <p class="text-xs text-indigo-600 font-medium">Rust + TS | Stars: 133</p>
+                        <p class="text-slate-600 text-xs leading-relaxed">
+                            <strong>"Your repo is the project manager."</strong>
+                            所有任务、EPIC和方案都是 markdown 文件。<strong>其独创的 <code>.context/</code> 会自动将整个项目的状态实时压缩为 ~1000 tokens</strong> 喂给 AI，原生内置 MCP 服务。
+                        </p>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-3 border-t border-slate-100 text-[11px] text-slate-500">
+                        🎯 <strong>直击痛点：</strong> 解决 AI 会话断档。
+                    </div>
+                </div>
+
+                <!-- taskmd -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow overflow-hidden flex flex-col justify-between">
+                    <div class="p-6 space-y-3">
+                        <div class="flex justify-between items-start">
+                            <h3 class="font-extrabold text-slate-900 text-lg">taskmd</h3>
+                            <span class="px-2 py-0.5 bg-indigo-100 text-indigo-800 text-[10px] font-bold rounded">值得尝试</span>
+                        </div>
+                        <p class="text-xs text-indigo-600 font-medium">Go | Stars: 17</p>
+                        <p class="text-slate-600 text-xs leading-relaxed">
+                            设计精良的 markdown 任务管理器。除了 CLI 之外，<strong>它自带一个非常精美的本地 Web 看板、依赖关系图和指标图表</strong>，支持 MCP 与 CLI 操纵。
+                        </p>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-3 border-t border-slate-100 text-[11px] text-slate-500">
+                        🎯 <strong>直击痛点：</strong> 本地看板视图 + 依赖关系。
+                    </div>
+                </div>
+
+                <!-- taskdn -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow overflow-hidden flex flex-col justify-between">
+                    <div class="p-6 space-y-3">
+                        <div class="flex justify-between items-start">
+                            <h3 class="font-extrabold text-slate-900 text-lg">taskdn</h3>
+                            <span class="px-2 py-0.5 bg-slate-100 text-slate-800 text-[10px] font-bold rounded">生态完整</span>
+                        </div>
+                        <p class="text-xs text-indigo-600 font-medium">TypeScript + Rust</p>
+                        <p class="text-slate-600 text-xs leading-relaxed">
+                            定义了完备的任务管理标准格式。拥有极其庞大的外延生态：<strong>Tauri 桌面应用 + Claude Code 专有插件 + Obsidian 看板插件</strong>，极其适合双端（富客户端+命令行）操作。
+                        </p>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-3 border-t border-slate-100 text-[11px] text-slate-500">
+                        🎯 <strong>直击痛点：</strong> 桌面 App + Obsidian 用户。
+                    </div>
+                </div>
+
+                <!-- aitasks -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow overflow-hidden flex flex-col justify-between">
+                    <div class="p-6 space-y-3">
+                        <div class="flex justify-between items-start">
+                            <h3 class="font-extrabold text-slate-900 text-lg">aitasks</h3>
+                            <span class="px-2 py-0.5 bg-slate-100 text-slate-800 text-[10px] font-bold rounded">轻量TUI</span>
+                        </div>
+                        <p class="text-xs text-indigo-600 font-medium">Shell + Python</p>
+                        <p class="text-slate-600 text-xs leading-relaxed">
+                            一个纯文件基础的任务框架。自带 Python 写成的终端看板（TUI），并天然适配 Claude Code、Gemini CLI 等，支持 git-worktree 并发操作任务。
+                        </p>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-3 border-t border-slate-100 text-[11px] text-slate-500">
+                        🎯 <strong>直击痛点：</strong> 纯终端环境开发工作流。
+                    </div>
+                </div>
+
+                <!-- agentplan -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow overflow-hidden flex flex-col justify-between">
+                    <div class="p-6 space-y-3">
+                        <div class="flex justify-between items-start">
+                            <h3 class="font-extrabold text-slate-900 text-lg">agentplan</h3>
+                            <span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-bold rounded">并发首选</span>
+                        </div>
+                        <p class="text-xs text-indigo-600 font-medium">Python</p>
+                        <p class="text-slate-600 text-xs leading-relaxed">
+                            <strong>"Asana for AI agents."</strong>
+                            共享给 AI Agent 的任务板，专为多 Agent 设计。<strong>支持原子级任务认领（claim）</strong>，避免多机或并发协作冲突，自带 SSE 实时更新的 Web 仪表盘。
+                        </p>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-3 border-t border-slate-100 text-[11px] text-slate-500">
+                        🎯 <strong>直击痛点：</strong> 多节点并发认领、多机同步安全。
+                    </div>
+                </div>
+
+                <!-- agent-kanban -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow overflow-hidden flex flex-col justify-between">
+                    <div class="p-6 space-y-3">
+                        <div class="flex justify-between items-start">
+                            <h3 class="font-extrabold text-slate-900 text-lg">agent-kanban</h3>
+                            <span class="px-2 py-0.5 bg-slate-100 text-slate-800 text-[10px] font-bold rounded">团队协同</span>
+                        </div>
+                        <p class="text-xs text-indigo-600 font-medium">Go</p>
+                        <p class="text-slate-600 text-xs leading-relaxed">
+                            一个将 Agent 视为一等公民的团队看板。每个 Agent 具备加密的 Ed25519 身份，可以协同拆解、指派、开发。适合 AI 多机集群自动化团队运行。
+                        </p>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-3 border-t border-slate-100 text-[11px] text-slate-500">
+                        🎯 <strong>直击痛点：</strong> 自动化 Agent Workforce 的分派。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Part 4: Interactive-feeling Comparison Matrix -->
+        <section class="space-y-6">
+            <div class="border-b border-slate-200 pb-3">
+                <h2 class="text-2xl font-bold text-slate-900 flex items-center">
+                    <svg class="w-6 h-6 mr-2 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    Part 4：落地技术路线大横评
+                </h2>
+            </div>
+            <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-slate-200">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-900 text-slate-200 text-xs uppercase font-bold tracking-wider">
+                            <th class="py-4 px-6 border-b border-slate-800">技术方案</th>
+                            <th class="py-4 px-6 border-b border-slate-800">SSOT 底座</th>
+                            <th class="py-4 px-6 border-b border-slate-800 text-center">AI 上下文接续</th>
+                            <th class="py-4 px-6 border-b border-slate-800 text-center">多机同步成本</th>
+                            <th class="py-4 px-6 border-b border-slate-800">核心优缺点</th>
+                            <th class="py-4 px-6 border-b border-slate-800">交付速度</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm divide-y divide-slate-100">
+                        <tr class="hover:bg-indigo-50/20 transition-colors">
+                            <td class="py-4 px-6 font-bold text-slate-900">
+                                方案 A：自建 Git 中枢<br>
+                                <span class="text-[10px] text-slate-400 font-normal">（Tasks-as-Code）</span>
+                            </td>
+                            <td class="py-4 px-6 text-xs text-slate-600">Git + Markdown 目录</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-emerald-600">★★★★★ (极优)</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-emerald-600">★★★★★ (Git Pull/Push)</td>
+                            <td class="py-4 px-6 text-xs text-slate-600">
+                                <span class="text-emerald-700 font-medium">✔️ 优：</span>天然版本控制，与 AI 会话原生接续。<br>
+                                <span class="text-rose-600 font-medium">❌ 缺：</span>无原生 Web GUI；复杂查询逻辑需自建。
+                            </td>
+                            <td class="py-4 px-6"><span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded text-xs font-semibold border border-emerald-100">2–4 天</span></td>
+                        </tr>
+                        <tr class="hover:bg-indigo-50/20 transition-colors bg-emerald-50/10">
+                            <td class="py-4 px-6 font-bold text-slate-900 flex items-center">
+                                方案 B：Markplane 托管<br>
+                                <span class="text-[10px] text-slate-400 font-normal">（推荐试点方案）</span>
+                            </td>
+                            <td class="py-4 px-6 text-xs text-slate-600">Git + Markdown 目录</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-emerald-600">★★★★★ (独创压缩机制)</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-emerald-600">★★★★★ (Git-native)</td>
+                            <td class="py-4 px-6 text-xs text-slate-600 font-medium">
+                                <span class="text-emerald-700 font-medium">✔️ 优：</span>无需开发，.context/ 节省 5 倍 Token 并消除 AI 断档。<br>
+                                <span class="text-rose-600 font-medium">❌ 缺：</span>暂无中文界面（需稍作适配），不支持内置飞书桥。
+                            </td>
+                            <td class="py-4 px-6"><span class="px-2.5 py-1 bg-emerald-600 text-white rounded text-xs font-semibold shadow-sm">30 分钟</span></td>
+                        </tr>
+                        <tr class="hover:bg-indigo-50/20 transition-colors">
+                            <td class="py-4 px-6 font-bold text-slate-900">
+                                方案 C：飞书 Base 直维<br>
+                                <span class="text-[10px] text-slate-400 font-normal">（传统升级方案）</span>
+                            </td>
+                            <td class="py-4 px-6 text-xs text-slate-600">飞书多维表格</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-amber-600">★★ (需 API 拉取)</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-emerald-600">★★★★★ (飞书云同步)</td>
+                            <td class="py-4 px-6 text-xs text-slate-600">
+                                <span class="text-emerald-700 font-medium">✔️ 优：</span>团队可见性极高，零界面自建。<br>
+                                <span class="text-rose-600 font-medium">❌ 缺：</span>离线能力极弱，AI 很难直接 3 秒读长上下文/Playbook。
+                            </td>
+                            <td class="py-4 px-6"><span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded text-xs font-semibold border border-emerald-100">2–3 天</span></td>
+                        </tr>
+                        <tr class="hover:bg-indigo-50/20 transition-colors">
+                            <td class="py-4 px-6 font-bold text-slate-900">
+                                方案 D：本地 SQLite<br>
+                                <span class="text-[10px] text-slate-400 font-normal">（Taskwarrior 路线）</span>
+                            </td>
+                            <td class="py-4 px-6 text-xs text-slate-600">本地单文件 SQLite</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-rose-600">★ (AI 不支持直读)</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-amber-600">★★★ (需 Syncthing 等)</td>
+                            <td class="py-4 px-6 text-xs text-slate-600">
+                                <span class="text-emerald-700 font-medium">✔️ 优：</span>数据库级极其灵活、高速的查询。<br>
+                                <span class="text-rose-600 font-medium">❌ 缺：</span>长文本承载极度别扭，无法直接在 Cursor 里 `@` 到。
+                            </td>
+                            <td class="py-4 px-6"><span class="px-2.5 py-1 bg-amber-50 text-amber-700 rounded text-xs font-semibold border border-amber-100">1 周</span></td>
+                        </tr>
+                        <tr class="hover:bg-indigo-50/20 transition-colors">
+                            <td class="py-4 px-6 font-bold text-slate-900">
+                                原方案：控制台 + Worker<br>
+                                <span class="text-[10px] text-slate-400 font-normal">（原提案 B）</span>
+                            </td>
+                            <td class="py-4 px-6 text-xs text-slate-600">自建 DB & 协调服务</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-amber-600">★★★ (单独包分发)</td>
+                            <td class="py-4 px-6 text-center text-xs font-semibold text-rose-600">★★ (要建心跳握手)</td>
+                            <td class="py-4 px-6 text-xs text-slate-600">
+                                <span class="text-emerald-700 font-medium">✔️ 优：</span>大一统、跨机派发及 Run 级日志控制一流。<br>
+                                <span class="text-rose-600 font-medium">❌ 缺：</span>典型的“重武器”，维护成本极大，对个人得不偿失。
+                            </td>
+                            <td class="py-4 px-6"><span class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded text-xs font-semibold border border-rose-100">2–4 周</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Part 5: Decided Matrix & Recommended Path -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Decided Matrix -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                <h3 class="font-bold text-lg text-slate-900 border-b border-slate-100 pb-2 flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    决策事项拍板清单
+                </h3>
+                <div class="space-y-3 text-xs leading-relaxed">
+                    <div class="p-3 bg-slate-50 rounded-lg">
+                        <div class="font-bold text-slate-800">D1: SSOT 真相源在哪里？</div>
+                        <div class="text-indigo-600 font-medium mt-0.5">拍板 ➔ Git Markdown 目录</div>
+                        <p class="text-slate-500 mt-1">杜绝飞书与本地 DB 的双写，以 Git 状态为绝对真相，版本化存储所有 Task 与 Run。</p>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-lg">
+                        <div class="font-bold text-slate-800">D2: 控制台与视图形式？</div>
+                        <div class="text-indigo-600 font-medium mt-0.5">拍板 ➔ CLI 看板 + 飞书每日摘要</div>
+                        <p class="text-slate-500 mt-1">不需要自建复杂的 Web UI，通过 CLI 一键输出状态，并结合 cron 定时用飞书机器人推送每日焦点。</p>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-lg">
+                        <div class="font-bold text-slate-800">D3: 跨机器怎么同步？</div>
+                        <div class="text-indigo-600 font-medium mt-0.5">拍板 ➔ 纯 Git 推拉 (Push/Pull)</div>
+                        <p class="text-slate-500 mt-1">完全不需要自建 Worker 与心跳同步机制。每台机器干完活，Agent 直接 commit 并 push 回中央 Git，另一端拉取更新。</p>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-lg">
+                        <div class="font-bold text-slate-800">D4: 自动化及审批边界？</div>
+                        <div class="text-indigo-600 font-medium mt-0.5">拍板 ➔ 人工确认审批 + L3 后台无人</div>
+                        <p class="text-slate-500 mt-1">Playbooks 在 L1/L2 必须手动 `--dry-run` 审查后批准，只有打上 L3 的 SOP 才允许 cron 离线直接执行。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recommended Path -->
+            <div class="bg-gradient-to-br from-indigo-950 to-slate-900 text-slate-100 p-6 rounded-xl shadow-md border border-indigo-900 space-y-4">
+                <h3 class="font-bold text-lg text-white border-b border-indigo-900 pb-2 flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    推荐渐进落地路径 (A ➔ E)
+                </h3>
+                <div class="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-indigo-800">
+                    <!-- Phase 0 -->
+                    <div class="relative">
+                        <div class="absolute -left-6 top-1 w-2.5 h-2.5 bg-indigo-400 rounded-full border-2 border-slate-950"></div>
+                        <div class="font-bold text-sm text-white">Phase 0：基于 Markplane 极速试点 (本周)</div>
+                        <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                            安装 <code>markplane</code> 并初始化仓库。立刻解决与 AI 协作断档（P0）的问题，把当前未完任务拖进去，让 Cursor 接管 3 天看协作效果。
+                        </p>
+                    </div>
+                    <!-- Phase 1 -->
+                    <div class="relative">
+                        <div class="absolute -left-6 top-1 w-2.5 h-2.5 bg-indigo-400 rounded-full border-2 border-slate-950"></div>
+                        <div class="font-bold text-sm text-white">Phase 1：补齐飞书桥薄胶水 (第 1-2 周)</div>
+                        <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                            写一个轻量脚本，读取仓库中任务 frontmatter。利用 <code>lark-cli</code>，每天定时在飞书群内推送今日焦点，并单向镜像到 Cybertron Base 供对外展示。
+                        </p>
+                    </div>
+                    <!-- Phase 2 -->
+                    <div class="relative">
+                        <div class="absolute -left-6 top-1 w-2.5 h-2.5 bg-indigo-400 rounded-full border-2 border-slate-950"></div>
+                        <div class="font-bold text-sm text-white">Phase 2：沉淀 L1→L3 技能 SOP (第 3-4 周)</div>
+                        <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                            把高频的、需要多机跑的任务（如排查节点、跑测试）提炼为 Markdown Skills（放入 `~/.claude/skills`）。实现 AI 读技能自动在多机跑并写回 Run 日志。
+                        </p>
+                    </div>
+                    <!-- Phase 3 -->
+                    <div class="relative">
+                        <div class="absolute -left-6 top-1 w-2.5 h-2.5 bg-indigo-400 rounded-full border-2 border-slate-950"></div>
+                        <div class="font-bold text-sm text-white">Phase 3：引入派生索引缓存 (1 个月后)</div>
+                        <p class="text-slate-400 text-xs mt-1 leading-relaxed">
+                            如果你的任务累计超过 200 个，导致 CLI 面板渲染出现延迟，加一个本地 SQLite 只读缓存用于复杂 SQL 查询，保留 Markdown 为 SSOT。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-100 border-t border-slate-200 py-6 text-center text-xs text-slate-500">
+        <div class="max-w-6xl mx-auto px-4">
+            Personal Work OS (个人工作操作系统) 产品方案与 2026 年开源现状调研报告 · 自豪地基于 Markdown 架构构建。
+        </div>
+    </footer>
+
+</body>
+</html>
