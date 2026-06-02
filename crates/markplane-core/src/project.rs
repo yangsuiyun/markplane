@@ -1379,6 +1379,12 @@ impl Project {
             "notes",
             "notes/items",
             "notes/archive",
+            "runs",
+            "runs/items",
+            "runs/archive",
+            "playbooks",
+            "playbooks/items",
+            "playbooks/archive",
             "templates",
             ".context",
         ];
@@ -1761,6 +1767,10 @@ mod tests {
         assert!(root.join("notes/INDEX.md").is_file());
         assert!(root.join("notes/items").is_dir());
         assert!(root.join("notes/archive").is_dir());
+        assert!(root.join("runs/items").is_dir());
+        assert!(root.join("runs/archive").is_dir());
+        assert!(root.join("playbooks/items").is_dir());
+        assert!(root.join("playbooks/archive").is_dir());
         assert!(root.join("notes/ideas.md").is_file());
         assert!(root.join("notes/decisions.md").is_file());
         assert!(root.join("templates/manifest.yaml").is_file());

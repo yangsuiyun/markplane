@@ -30,6 +30,8 @@ pub fn run(
     clear_due: bool,
     next_action: Option<String>,
     clear_next_action: bool,
+    playbook: Option<String>,
+    clear_playbook: bool,
 ) -> anyhow::Result<()> {
     let project = Project::from_current_dir()?;
 
@@ -104,6 +106,14 @@ pub fn run(
         Patch::Unchanged
     };
 
+    let playbook_patch = if clear_playbook {
+        Patch::Clear
+    } else if let Some(val) = playbook {
+        Patch::Set(val)
+    } else {
+        Patch::Unchanged
+    };
+
     let fields = UpdateFields {
         title,
         status,
@@ -123,7 +133,7 @@ pub fn run(
         mode: mode_patch,
         due_at: due_patch,
         next_action: next_action_patch,
-        playbook_id: Patch::Unchanged,
+        playbook_id: playbook_patch,
         latest_run_id: Patch::Unchanged,
     };
 

@@ -279,6 +279,12 @@ pub enum Commands {
         /// Clear next action
         #[arg(long)]
         clear_next_action: bool,
+        /// Associate a playbook with the task (tasks only, e.g. PLAYBOOK-abc12)
+        #[arg(long)]
+        playbook: Option<String>,
+        /// Clear the associated playbook
+        #[arg(long)]
+        clear_playbook: bool,
     },
 
     /// Link two items with a relationship
@@ -390,6 +396,12 @@ pub enum Commands {
         /// Approve a run that requires human approval (ai-assisted / L2 playbooks)
         #[arg(long)]
         approve: bool,
+        /// Preview playbook steps without executing them (for execute)
+        #[arg(long)]
+        dry_run: bool,
+        /// Node capabilities, comma-separated (for execute, e.g. docker,kubectl)
+        #[arg(long)]
+        capabilities: Option<String>,
     },
 
     /// Manage reusable playbooks (SOPs/Skills)
@@ -525,6 +537,8 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
             clear_due,
             next_action,
             clear_next_action,
+            playbook,
+            clear_playbook,
         } => update::run(
             id,
             title,
@@ -551,6 +565,8 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
             clear_due,
             next_action,
             clear_next_action,
+            playbook,
+            clear_playbook,
         ),
         Commands::Link {
             from,
@@ -582,7 +598,20 @@ pub fn execute(cmd: Commands) -> anyhow::Result<()> {
             log,
             node,
             approve,
-        } => run_cmd::run(subcommand, task, run, executor, status, log, node, approve),
+            dry_run,
+            capabilities,
+        } => run_cmd::run(
+            subcommand,
+            task,
+            run,
+            executor,
+            status,
+            log,
+            node,
+            approve,
+            dry_run,
+            capabilities,
+        ),
         Commands::Playbook {
             subcommand,
             title,
