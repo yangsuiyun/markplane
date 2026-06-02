@@ -2257,3 +2257,131 @@ fn test_note_with_template_research() {
     assert!(content.contains("## Findings"));
     assert!(content.contains("## Recommendations"));
 }
+
+// ── Playbook executor (run execute) ─────────────────────────────────────────
+
+/// Write a playbook file directly into the temp project and return its ID.
+fn write_playbook(tmp: &TempDir, id: &str, body: &str) {
+    let path = tmp
+        .path()
+        .join(format!(".markplane/playbooks/items/{}.md", id));
+    std::fs::write(path, body).unwrap();
+}
+
+#[test]
+fn test_run_execute_success() {
+    let tmp = setup_project();
+    let output = cmd()
+        .current_dir(tmp.path())
+        .args(["add", "Deploy", "--type", "chore"])
+        .output()
+        .unwrap();
+    let task_id = extract_id(&output.stdout);
+
+    write_playbook(
+        &tmp,
+        "PLAYBOOK-exec1",
+        "---\nid: PLAYBOOK-exec1\ntitle: Demo\nautomation_level: l3\nversion: 1\n\
+         capabilities: []\nsteps:\n- name: build\n  command: echo ok\n  requires: []\n\
+         verification:\n- 'true'\nrollback: []\ncreated: 2026-06-01\nupdated: 2026-06-01\n---\n",
+    );
+
+    cmd()
+        .current_dir(tmp.path())
+        .args([
+            "update",
+            &task_id,
+            "--mode",
+            "automated",
+            "--playbook",
+            "PLAYBOOK-exec1",
+        ])
+        .assert()
+        .success();
+
+    cmd()
+        .current_dir(tmp.path())
+        .args(["run", "execute", "--task", &task_id, "--executor", "cron"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("succeeded"));
+}
+
+#[test]
+fn test_run_execute_denied_for_human_only() {
+    let tmp = setup_project();
+    let output = cmd()
+        .current_dir(tmp.path())
+        .args(["add", "Manual", "--type", "chore"])
+        .output()
+        .unwrap();
+    let task_id = extract_id(&output.stdout);
+
+    write_playbook(
+        &tmp,
+        "PLAYBOOK-exec2",
+        "---\nid: PLAYBOOK-exec2\ntitle: Demo\nautomation_level: l3\nversion: 1\n\
+         capabilities: []\nsteps:\n- name: build\n  command: echo ok\n  requires: []\n\
+         verification: []\nrollback: []\ncreated: 2026-06-01\nupdated: 2026-06-01\n---\n",
+    );
+    cmd()
+        .current_dir(tmp.path())
+        .args([
+            "update",
+            &task_id,
+            "--mode",
+            "human-only",
+            "--playbook",
+            "PLAYBOOK-exec2",
+        ])
+        .assert()
+        .success();
+
+    cmd()
+        .current_dir(tmp.path())
+        .args(["run", "execute", "--task", &task_id, "--executor", "cron"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("human-only"));
+}
+
+#[test]
+fn test_run_execute_verification_failure_rolls_back() {
+    let tmp = setup_project();
+    let output = cmd()
+        .current_dir(tmp.path())
+        .args(["add", "Deploy", "--type", "chore"])
+        .output()
+        .unwrap();
+    let task_id = extract_id(&output.stdout);
+
+    write_playbook(
+        &tmp,
+        "PLAYBOOK-exec3",
+        "---\nid: PLAYBOOK-exec3\ntitle: Demo\nautomation_level: l3\nversion: 1\n\
+         capabilities: []\nsteps:\n- name: build\n  command: echo ok\n  requires: []\n\
+         verification:\n- 'false'\nrollback:\n- echo rolled-back\n\
+         created: 2026-06-01\nupdated: 2026-06-01\n---\n",
+    );
+    cmd()
+        .current_dir(tmp.path())
+        .args([
+            "update",
+            &task_id,
+            "--mode",
+            "automated",
+            "--playbook",
+            "PLAYBOOK-exec3",
+        ])
+        .assert()
+        .success();
+
+    cmd()
+        .current_dir(tmp.path())
+        .args(["run", "execute", "--task", &task_id, "--executor", "cron"])
+        .assert()
+        .failure()
+        .stdout(predicate::str::contains("rollback"))
+        .stderr(predicate::str::contains("failed verification"));
+}
+
