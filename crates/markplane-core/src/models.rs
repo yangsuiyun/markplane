@@ -873,6 +873,69 @@ pub struct PlaybookStep {
     pub requires: Vec<String>,
 }
 
+impl Playbook {
+    /// Capabilities this playbook requires that are not in `available`.
+    pub fn missing_capabilities(&self, available: &[String]) -> Vec<String> {
+        self.capabilities
+            .iter()
+            .filter(|c| !available.iter().any(|a| a == *c))
+            .cloned()
+            .collect()
+    }
+
+    /// Return steps in dependency order — every step appears after the steps it
+    /// `requires`. Uses Kahn's algorithm; returns an error on an unknown
+    /// requirement or a dependency cycle.
+    pub fn ordered_steps(&self) -> Result<Vec<&PlaybookStep>> {
+        use std::collections::{HashMap, VecDeque};
+
+        let name_to_idx: HashMap<&str, usize> = self
+            .steps
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.name.as_str(), i))
+            .collect();
+
+        let n = self.steps.len();
+        let mut indegree = vec![0usize; n];
+        let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
+
+        for (i, step) in self.steps.iter().enumerate() {
+            for req in &step.requires {
+                let j = *name_to_idx.get(req.as_str()).ok_or_else(|| {
+                    MarkplaneError::Config(format!(
+                        "step '{}' requires unknown step '{}'",
+                        step.name, req
+                    ))
+                })?;
+                // `j` must run before `i`: edge j -> i.
+                adj[j].push(i);
+                indegree[i] += 1;
+            }
+        }
+
+        // Seed with indegree-0 steps in declaration order for stable output.
+        let mut queue: VecDeque<usize> = (0..n).filter(|&i| indegree[i] == 0).collect();
+        let mut order: Vec<&PlaybookStep> = Vec::with_capacity(n);
+        while let Some(i) = queue.pop_front() {
+            order.push(&self.steps[i]);
+            for &k in &adj[i] {
+                indegree[k] -= 1;
+                if indegree[k] == 0 {
+                    queue.push_back(k);
+                }
+            }
+        }
+
+        if order.len() != n {
+            return Err(MarkplaneError::Config(
+                "playbook steps contain a dependency cycle".into(),
+            ));
+        }
+        Ok(order)
+    }
+}
+
 // ── Config ─────────────────────────────────────────────────────────────────
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1407,5 +1470,75 @@ updated: 2026-02-09
             authorize_run(Some(WorkMode::AiRunnable), Some(AutomationLevel::L2), &RunExecutor::Cron),
             RunAuthorization::RequiresApproval(_)
         ));
+    }
+
+    // ── Playbook ordering / capabilities ─────────────────────────────────
+
+    fn step(name: &str, requires: &[&str]) -> PlaybookStep {
+        PlaybookStep {
+            name: name.to_string(),
+            command: format!("echo {}", name),
+            dry_run: None,
+            requires: requires.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    fn playbook_with(steps: Vec<PlaybookStep>, capabilities: Vec<String>) -> Playbook {
+        Playbook {
+            id: "PLAYBOOK-test".into(),
+            title: "Test".into(),
+            automation_level: AutomationLevel::L1,
+            version: 1,
+            prev_version: None,
+            changelog: None,
+            capabilities,
+            steps,
+            verification: vec![],
+            rollback: vec![],
+            created: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            updated: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+        }
+    }
+
+    #[test]
+    fn test_ordered_steps_respects_requires() {
+        // Declared out of order: c requires b, b requires a.
+        let pb = playbook_with(
+            vec![step("c", &["b"]), step("a", &[]), step("b", &["a"])],
+            vec![],
+        );
+        let order: Vec<&str> = pb
+            .ordered_steps()
+            .unwrap()
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect();
+        assert_eq!(order, vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn test_ordered_steps_unknown_requirement() {
+        let pb = playbook_with(vec![step("a", &["missing"])], vec![]);
+        assert!(pb.ordered_steps().is_err());
+    }
+
+    #[test]
+    fn test_ordered_steps_cycle() {
+        let pb = playbook_with(vec![step("a", &["b"]), step("b", &["a"])], vec![]);
+        assert!(pb.ordered_steps().is_err());
+    }
+
+    #[test]
+    fn test_missing_capabilities() {
+        let pb = playbook_with(vec![], vec!["docker".into(), "kubectl".into()]);
+        assert_eq!(pb.missing_capabilities(&["docker".into()]), vec!["kubectl"]);
+        assert!(
+            pb.missing_capabilities(&["docker".into(), "kubectl".into(), "extra".into()])
+                .is_empty()
+        );
+        assert_eq!(
+            pb.missing_capabilities(&[]),
+            vec!["docker".to_string(), "kubectl".to_string()]
+        );
     }
 }
